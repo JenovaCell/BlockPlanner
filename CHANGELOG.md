@@ -1,5 +1,8 @@
 # BlockPlanner changelog
 
+## 0.4.0, Dec 31, 2026
+Dark mode. Settings gains an Appearance picker with Auto, Light, and Dark, saved in planner data and defaulting to Auto so it follows the Mac. Panels, cards, kanban columns and chips, calendar cells, sheets, and the XP bar now adapt to the appearance, with deep navy frosted panels and soft white text in Dark. Sidebar and header art keep their look in every mode.
+
 ## 0.3.2, Dec 31, 2026
 Color fix from first run screenshot: light panels now carry dark navy text in every appearance, app uses light appearance consistently, and the XP bar shows an empty track at 0 percent instead of a full bar.
 

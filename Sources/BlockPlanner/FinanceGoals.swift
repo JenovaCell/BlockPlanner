@@ -33,6 +33,7 @@ struct FinancesView: View {
                         HStack {
                             Text("Goal").foregroundStyle(.white)
                             TextField("Goal", value: $store.data.savingsGoal, format: .number)
+                                .textFieldStyle(.roundedBorder)
                                 .frame(width: 130)
                         }
                     }
@@ -129,7 +130,7 @@ struct GoalsView: View {
                                 Text("\(Int(goal.progress * 100))%").font(.system(.body, design: .rounded).weight(.bold))
                             }
                             if !goal.detail.isEmpty { Text(goal.detail) }
-                            XPBar(progress: goal.progress, level: max(1, Int(goal.progress * 10)))
+                            XPBar(progress: goal.progress, level: max(1, Int(goal.progress * 10)), onDark: false)
                             HStack {
                                 PixelButton(title: "Minus 10%", icon: "minus") { adjust(goal, by: -0.1) }
                                 PixelButton(title: "Plus 10%", icon: "plus") { adjust(goal, by: 0.1) }
@@ -168,6 +169,21 @@ struct SettingsView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 Text("Settings").pixelTitle(28)
+                BlockPanel(kind: .caveStone) {
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text("Appearance").pixelTitle(19)
+                        Picker("Appearance", selection: $store.data.appearance) {
+                            ForEach(AppearanceChoice.allCases) { choice in
+                                Text(choice.label).tag(choice)
+                            }
+                        }
+                        .pickerStyle(.segmented)
+                        .labelsHidden()
+                        Text(store.data.appearance.detail)
+                            .font(.system(.caption, design: .rounded))
+                            .foregroundStyle(.secondary)
+                    }
+                }
                 BlockPanel(kind: .planks) {
                     VStack(alignment: .leading, spacing: 12) {
                         Text("World").pixelTitle(19)
@@ -286,7 +302,7 @@ struct SettingsView: View {
                                                 RoundedRectangle(cornerRadius: 9, style: .continuous)
                                                     .stroke(store.data.headerArt == choice
                                                             ? Palette.grassDeep
-                                                            : Color.white.opacity(0.25),
+                                                            : Color.secondary.opacity(0.35),
                                                             lineWidth: store.data.headerArt == choice ? 3 : 1)
                                             )
                                         Text(choice.label)

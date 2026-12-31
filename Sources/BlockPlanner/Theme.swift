@@ -18,6 +18,35 @@ enum Palette {
     static let cherry = Color(red: 0.90, green: 0.52, blue: 0.72)
     static let sky = Color(red: 0.35, green: 0.65, blue: 1.0)
 
+    // Adaptive surfaces. Light keeps the frosted white panels, dark
+    // swaps in deep navy frosted panels with soft white ink.
+    static func ink(_ scheme: ColorScheme) -> Color {
+        scheme == .dark ? Color(red: 0.93, green: 0.94, blue: 1.0) : ink
+    }
+    static func panelColors(_ scheme: ColorScheme) -> [Color] {
+        scheme == .dark
+            ? [Color(red: 0.11, green: 0.13, blue: 0.32).opacity(0.97),
+               Color(red: 0.07, green: 0.09, blue: 0.24).opacity(0.97)]
+            : [Color.white.opacity(0.96),
+               Color(red: 0.96, green: 0.97, blue: 1.0).opacity(0.92)]
+    }
+    static func cardFill(_ scheme: ColorScheme) -> Color {
+        scheme == .dark ? Color(red: 0.14, green: 0.16, blue: 0.36) : Color.white.opacity(0.96)
+    }
+    static func columnFill(_ scheme: ColorScheme) -> Color {
+        scheme == .dark ? Color(red: 0.08, green: 0.10, blue: 0.27).opacity(0.75)
+                        : Color.white.opacity(0.55)
+    }
+    static func windowColors(_ scheme: ColorScheme) -> [Color] {
+        scheme == .dark
+            ? [Color(red: 0.05, green: 0.06, blue: 0.17),
+               Color(red: 0.07, green: 0.08, blue: 0.22),
+               Color(red: 0.05, green: 0.11, blue: 0.16)]
+            : [Color(red: 0.93, green: 0.94, blue: 1.0),
+               Color(red: 0.88, green: 0.92, blue: 0.98),
+               Color(red: 0.90, green: 0.96, blue: 0.92)]
+    }
+
     static func accent(for kind: BlockKind) -> Color {
         switch kind {
         case .grass, .leaves: return grass
@@ -82,6 +111,7 @@ struct VoxelCube: View {
 struct BlockPanel<Content: View>: View {
     var kind: BlockKind = .planks
     var dark: Bool = false
+    @Environment(\.colorScheme) var scheme
     @EnvironmentObject var assets: UserAssetStore
     @ViewBuilder var content: Content
 
@@ -98,7 +128,7 @@ struct BlockPanel<Content: View>: View {
 
     var body: some View {
         content
-            .foregroundStyle(dark ? Color.white : Palette.ink)
+            .foregroundStyle(dark ? Color.white : Palette.ink(scheme))
             .padding(18)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(
@@ -109,8 +139,7 @@ struct BlockPanel<Content: View>: View {
                                     colors: [Palette.navy, Palette.navyDeep],
                                     startPoint: .topLeading, endPoint: .bottomTrailing))
                               : AnyShapeStyle(LinearGradient(
-                                    colors: [Color.white.opacity(0.96),
-                                             Color(red: 0.96, green: 0.97, blue: 1.0).opacity(0.92)],
+                                    colors: Palette.panelColors(scheme),
                                     startPoint: .topLeading, endPoint: .bottomTrailing)))
                     // Grass block motif: a slim lit strip along the top
                     // edge, or the user supplied texture when present.
@@ -141,9 +170,9 @@ struct BlockPanel<Content: View>: View {
             )
             .overlay(
                 RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    .stroke(dark ? Color.white.opacity(0.14) : Color.white.opacity(0.7), lineWidth: 1)
+                    .stroke(dark || scheme == .dark ? Color.white.opacity(0.16) : Color.white.opacity(0.7), lineWidth: 1)
             )
-            .shadow(color: Palette.navyDeep.opacity(dark ? 0.35 : 0.14),
+            .shadow(color: Palette.navyDeep.opacity(dark || scheme == .dark ? 0.45 : 0.14),
                     radius: 16, x: 0, y: 8)
     }
 }
@@ -211,21 +240,35 @@ struct HeartsView: View {
 struct XPBar: View {
     var progress: Double
     var level: Int
+    // True on the sidebar, header art, and dark panels. False on
+    // regular panels, where text follows the appearance instead.
+    var onDark: Bool = true
+    @Environment(\.colorScheme) var scheme
+    private var levelColor: Color {
+        onDark || scheme == .dark
+            ? Color(red: 0.62, green: 0.98, blue: 0.45)
+            : Palette.grassDeep
+    }
+    private var percentColor: Color {
+        onDark ? Color.white.opacity(0.75)
+               : (scheme == .dark ? Color.white.opacity(0.75)
+                                  : Palette.ink.opacity(0.65))
+    }
     var body: some View {
         VStack(spacing: 5) {
             HStack {
                 Text("Level \(level)")
                     .font(.system(.caption, design: .rounded).weight(.bold))
-                    .foregroundStyle(Color(red: 0.62, green: 0.98, blue: 0.45))
+                    .foregroundStyle(levelColor)
                 Spacer()
                 Text("\(Int(min(1, max(0, progress)) * 100))%")
                     .font(.system(.caption2, design: .rounded).weight(.semibold))
-                    .foregroundStyle(.white.opacity(0.75))
+                    .foregroundStyle(percentColor)
             }
             GeometryReader { geo in
                 ZStack(alignment: .leading) {
-                    Capsule().fill(Color.black.opacity(0.35))
-                    Capsule().stroke(Color.white.opacity(0.35), lineWidth: 1)
+                    Capsule().fill(onDark || scheme == .dark ? Color.black.opacity(0.40) : Palette.ink.opacity(0.16))
+                    Capsule().stroke(onDark || scheme == .dark ? Color.white.opacity(0.35) : Palette.ink.opacity(0.25), lineWidth: 1)
                     Capsule()
                         .fill(LinearGradient(colors: [Color(red: 0.55, green: 0.98, blue: 0.35),
                                                       Color(red: 0.25, green: 0.80, blue: 0.30)],

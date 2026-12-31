@@ -8,6 +8,7 @@ import SwiftUI
 // move menu as a fallback.
 
 struct ProjectsView: View {
+    @Environment(\.colorScheme) var scheme
     @EnvironmentObject var store: PlannerStore
     @EnvironmentObject var board: BoardStore
     @State private var search = ""
@@ -148,7 +149,7 @@ struct ProjectsView: View {
                 Text(selection.title).pixelTitle(28)
                 Text(boardSubtitle)
                     .font(.system(.caption, design: .rounded).weight(.semibold))
-                    .foregroundStyle(Palette.violet)
+                    .foregroundStyle(scheme == .dark ? Palette.cherry : Palette.violet)
                 Text(board.statusMessage)
                     .font(.system(.caption, design: .rounded))
                     .foregroundStyle(.secondary)
@@ -210,20 +211,24 @@ struct ProjectsView: View {
                     .padding(.vertical, 2)
                     .background(Capsule().fill(isOpen
                         ? Color.white.opacity(0.28)
-                        : Palette.violet.opacity(0.14)))
+                        : (scheme == .dark ? Color.white.opacity(0.16)
+                                           : Palette.violet.opacity(0.14))))
             }
-            .foregroundStyle(isOpen ? .white : Palette.navyDeep)
+            .foregroundStyle(isOpen ? .white : Palette.ink(scheme))
             .padding(.horizontal, 13)
             .padding(.vertical, 8)
             .background(
                 Capsule().fill(isOpen
                     ? AnyShapeStyle(LinearGradient(colors: [Palette.grass, Palette.grassDeep],
                                                    startPoint: .top, endPoint: .bottom))
-                    : AnyShapeStyle(Color.white.opacity(0.75)))
+                    : AnyShapeStyle(scheme == .dark
+                        ? Color(red: 0.13, green: 0.15, blue: 0.34).opacity(0.95)
+                        : Color.white.opacity(0.75)))
             )
             .overlay(
                 Capsule().stroke(isOpen ? Color.white.opacity(0.4)
-                                        : Palette.violet.opacity(0.25), lineWidth: 1)
+                                        : (scheme == .dark ? Color.white.opacity(0.22)
+                                                           : Palette.violet.opacity(0.25)), lineWidth: 1)
             )
             .shadow(color: isOpen ? Palette.grassDeep.opacity(0.45) : .clear,
                     radius: 7, x: 0, y: 3)
@@ -277,7 +282,7 @@ struct ProjectsView: View {
                     VStack(alignment: .leading, spacing: 10) {
                         HStack(spacing: 8) {
                             Image(systemName: "flag.checkered")
-                                .foregroundStyle(Palette.violet)
+                                .foregroundStyle(scheme == .dark ? Palette.cherry : Palette.violet)
                             Text(sprint).pixelTitle(19)
                             Text("\(grouped[sprint]?.count ?? 0) cards")
                                 .font(.system(.caption, design: .rounded).weight(.semibold))
@@ -328,7 +333,7 @@ struct ProjectsView: View {
         .frame(maxHeight: .infinity, alignment: .top)
         .background(
             RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .fill(Color.white.opacity(0.55))
+                .fill(Palette.columnFill(scheme))
         )
         .overlay(
             RoundedRectangle(cornerRadius: 18, style: .continuous)
@@ -348,6 +353,7 @@ struct ProjectsView: View {
 }
 
 struct CardFace: View {
+    @Environment(\.colorScheme) var scheme
     var card: BoardCard
     var showProject: Bool = true
     var onOpen: () -> Void
@@ -418,13 +424,13 @@ struct CardFace: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(
             RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .fill(Color.white.opacity(0.96))
+                .fill(Palette.cardFill(scheme))
         )
         .overlay(
             RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .stroke(Color.white.opacity(0.8), lineWidth: 1)
+                .stroke(scheme == .dark ? Color.white.opacity(0.18) : Color.white.opacity(0.8), lineWidth: 1)
         )
-        .shadow(color: Palette.navyDeep.opacity(0.12), radius: 8, x: 0, y: 4)
+        .shadow(color: Palette.navyDeep.opacity(scheme == .dark ? 0.45 : 0.12), radius: 8, x: 0, y: 4)
         .onTapGesture { onOpen() }
         .draggable(card.id.uuidString)
     }
@@ -432,15 +438,16 @@ struct CardFace: View {
     private func chip(_ text: String, color: Color) -> some View {
         Text(text)
             .font(.system(.caption2, design: .rounded).weight(.bold))
-            .foregroundStyle(color)
+            .foregroundStyle(scheme == .dark ? Color.white : color)
             .padding(.horizontal, 8)
             .padding(.vertical, 3)
-            .background(Capsule().fill(color.opacity(0.14)))
+            .background(Capsule().fill(color.opacity(scheme == .dark ? 0.42 : 0.14)))
             .lineLimit(1)
     }
 }
 
 struct CardDetailView: View {
+    @Environment(\.colorScheme) var scheme
     @EnvironmentObject var store: PlannerStore
     @EnvironmentObject var board: BoardStore
     @Environment(\.dismiss) var dismiss
@@ -466,7 +473,7 @@ struct CardDetailView: View {
                     if card.isLocal {
                         Text("Local")
                             .font(.system(.caption, design: .rounded).weight(.bold))
-                            .foregroundStyle(Palette.goldDeep)
+                            .foregroundStyle(scheme == .dark ? Palette.gold : Palette.goldDeep)
                     }
                     Spacer()
                     if !card.htmlURL.isEmpty, let url = URL(string: card.htmlURL) {
@@ -536,7 +543,7 @@ struct CardDetailView: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(10)
-                    .background(RoundedRectangle(cornerRadius: 10).fill(Color.white.opacity(0.7)))
+                    .background(RoundedRectangle(cornerRadius: 10).fill(Palette.cardFill(scheme)))
                 }
                 if comments.isEmpty {
                     Text("No comments yet.").foregroundStyle(.secondary)

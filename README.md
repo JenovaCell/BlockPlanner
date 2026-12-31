@@ -1,4 +1,4 @@
-Version 0.3.2. See CHANGELOG.md for history.
+Version 0.4.0. See CHANGELOG.md for history.
 
 # Block Planner
 
@@ -132,3 +132,7 @@ Tips:
 1. The build script uses Swift Package Manager, assembles a real .app bundle, copies sounds and header scenes into the bundle, and ad hoc signs it for local use.
 2. If Gatekeeper complains because the app was downloaded and ad hoc signed, right click the app and choose Open once.
 3. EventKit permission prompts need the app bundle. Running the raw executable without the bundle may skip proper prompts, so use build.sh and open BlockPlanner.app.
+
+## Appearance
+
+Settings has an Appearance picker: Auto follows your Mac, Light keeps bright frosted panels, and Dark uses deep navy panels with soft white text. The sidebar and header art keep their look in every mode. Your choice saves with the rest of your planner data.

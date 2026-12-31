@@ -37,7 +37,7 @@ struct BlockPlannerApp: App {
                 .environmentObject(assets)
                 .environmentObject(board)
                 .frame(minWidth: 980, minHeight: 680)
-                .preferredColorScheme(.light)
+                .preferredColorScheme(store.data.appearance.colorScheme)
                 .onAppear {
                     store.events.refresh()
                     store.weather.refresh(latitude: store.data.latitude, longitude: store.data.longitude)
@@ -56,6 +56,7 @@ struct BlockPlannerApp: App {
             }
             .padding(12)
             .frame(width: 300)
+            .preferredColorScheme(store.data.appearance.colorScheme)
         } label: {
             Label("Block Planner", systemImage: "cube.fill")
         }
@@ -64,6 +65,7 @@ struct BlockPlannerApp: App {
 }
 
 struct ContentView: View {
+    @Environment(\.colorScheme) var scheme
     @EnvironmentObject var store: PlannerStore
     @EnvironmentObject var assets: UserAssetStore
     @EnvironmentObject var board: BoardStore
@@ -92,7 +94,7 @@ struct ContentView: View {
                             Text("Create. Explore. Plan.")
                                 .font(.system(size: 11, weight: .medium, design: .rounded))
                                 .foregroundStyle(.white.opacity(0.65))
-                            Text("Version 0.3.2")
+                            Text("Version 0.4.0")
                                 .font(.system(size: 10, weight: .medium, design: .rounded))
                                 .foregroundStyle(.white.opacity(0.45))
                         }
@@ -141,9 +143,7 @@ struct ContentView: View {
             .navigationSplitViewColumnWidth(min: 210, ideal: 230, max: 260)
         } detail: {
             ZStack {
-                LinearGradient(colors: [Color(red: 0.93, green: 0.94, blue: 1.0),
-                                        Color(red: 0.88, green: 0.92, blue: 0.98),
-                                        Color(red: 0.90, green: 0.96, blue: 0.92)],
+                LinearGradient(colors: Palette.windowColors(scheme),
                                startPoint: .topLeading, endPoint: .bottomTrailing)
                 Group {
                     switch section {

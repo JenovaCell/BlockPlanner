@@ -81,6 +81,40 @@ enum HeaderArtChoice: String, Codable, CaseIterable, Identifiable {
     }
 }
 
+// App appearance. Auto follows the Mac setting, Light and Dark
+// pin the planner regardless of the system.
+enum AppearanceChoice: String, Codable, CaseIterable, Identifiable {
+    case auto
+    case light
+    case dark
+
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .auto: return "Auto"
+        case .light: return "Light"
+        case .dark: return "Dark"
+        }
+    }
+
+    var detail: String {
+        switch self {
+        case .auto: return "Follows your Mac appearance setting."
+        case .light: return "Bright panels with dark navy text, all day."
+        case .dark: return "Deep navy panels with soft white text. Easy on the eyes at night."
+        }
+    }
+
+    var colorScheme: ColorScheme? {
+        switch self {
+        case .auto: return nil
+        case .light: return .light
+        case .dark: return .dark
+        }
+    }
+}
+
 struct PlannerData: Codable {
     var finances: [FinanceEntry] = []
     var goals: [GoalItem] = []
@@ -100,6 +134,7 @@ struct PlannerData: Codable {
     // Which Projects board is open, stored as a BoardSelection value
     // like all, local, repo:BlockPlanner, or project:BlockPlanner.
     var selectedBoard: String = "all"
+    var appearance: AppearanceChoice = .auto
 
     init() {}
 
@@ -121,6 +156,7 @@ struct PlannerData: Codable {
         boardSeeded = try box.decodeIfPresent(Bool.self, forKey: .boardSeeded) ?? false
         githubRepos = try box.decodeIfPresent([String].self, forKey: .githubRepos) ?? BoardSeed.defaultRepos
         selectedBoard = try box.decodeIfPresent(String.self, forKey: .selectedBoard) ?? "all"
+        appearance = try box.decodeIfPresent(AppearanceChoice.self, forKey: .appearance) ?? .auto
     }
 }
 

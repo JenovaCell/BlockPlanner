@@ -85,6 +85,7 @@ struct DashboardView: View {
 }
 
 struct CalendarView: View {
+    @Environment(\.colorScheme) var scheme
     @EnvironmentObject var store: PlannerStore
     @ObservedObject var events: EventKitManager
     @State private var month = Date()
@@ -123,23 +124,29 @@ struct CalendarView: View {
                                         .font(.system(.body, design: .rounded).weight(.bold))
                                     HStack(spacing: 3) {
                                         ForEach(0..<min(count, 4), id: \.self) { _ in
-                                            Circle().fill(Palette.grassDeep).frame(width: 7, height: 7)
+                                            Circle().fill(scheme == .dark ? Palette.grass : Palette.grassDeep).frame(width: 7, height: 7)
                                         }
                                     }
                                     .frame(height: 14)
                                 }
-                                .foregroundStyle(Calendar.current.isDate(day, inSameDayAs: selected) ? .white : Palette.ink)
+                                .foregroundStyle(Calendar.current.isDate(day, inSameDayAs: selected)
+                                                 ? .white
+                                                 : (Calendar.current.isDate(day, equalTo: month, toGranularity: .month)
+                                                    ? Palette.ink(scheme)
+                                                    : Palette.ink(scheme).opacity(0.45)))
                                 .frame(maxWidth: .infinity, minHeight: 54)
                                 .background(
                                     RoundedRectangle(cornerRadius: 12, style: .continuous)
                                         .fill(Calendar.current.isDate(day, inSameDayAs: selected)
                                               ? AnyShapeStyle(LinearGradient(colors: [Palette.grass, Palette.grassDeep],
                                                                              startPoint: .top, endPoint: .bottom))
-                                              : AnyShapeStyle(Color.white.opacity(Calendar.current.isDate(day, equalTo: month, toGranularity: .month) ? 0.75 : 0.30)))
+                                              : AnyShapeStyle(scheme == .dark
+                                                  ? Color.white.opacity(Calendar.current.isDate(day, equalTo: month, toGranularity: .month) ? 0.10 : 0.04)
+                                                  : Color.white.opacity(Calendar.current.isDate(day, equalTo: month, toGranularity: .month) ? 0.75 : 0.30)))
                                 )
                                 .overlay(
                                     RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                        .stroke(Color.white.opacity(0.65), lineWidth: 1)
+                                        .stroke(scheme == .dark ? Color.white.opacity(0.18) : Color.white.opacity(0.65), lineWidth: 1)
                                 )
                                 .shadow(color: Calendar.current.isDate(day, inSameDayAs: selected)
                                         ? Palette.grassDeep.opacity(0.45) : .clear,

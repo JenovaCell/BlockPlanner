@@ -40,9 +40,9 @@ enum CardStatus: String, Codable, CaseIterable, Identifiable {
         switch self {
         case .backlog: return Color(red: 0.55, green: 0.58, blue: 0.72)
         case .todo: return Palette.sky
-        case .inProgress: return Palette.goldDeep
-        case .review: return Palette.violet
-        case .done: return Palette.grassDeep
+        case .inProgress: return Palette.gold
+        case .review: return Palette.cherry
+        case .done: return Palette.grass
         }
     }
 
@@ -84,7 +84,7 @@ enum CardPriority: String, Codable, CaseIterable, Identifiable {
     var color: Color {
         switch self {
         case .high: return Color(red: 0.92, green: 0.32, blue: 0.30)
-        case .medium: return Palette.goldDeep
+        case .medium: return Palette.gold
         case .low: return Palette.sky
         case .none: return Color.secondary
         }
