@@ -58,8 +58,8 @@ final class EventKitManager: ObservableObject {
     func refresh() {
         let calStatus = EKEventStore.authorizationStatus(for: .event)
         let remStatus = EKEventStore.authorizationStatus(for: .reminder)
-        calendarGranted = calStatus == .fullAccess || calStatus == .authorized
-        remindersGranted = remStatus == .fullAccess || remStatus == .authorized
+        calendarGranted = calStatus == .fullAccess
+        remindersGranted = remStatus == .fullAccess
 
         if calendarGranted {
             let cal = Calendar.current

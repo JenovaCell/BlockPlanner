@@ -565,7 +565,7 @@ struct CreateCardView: View {
     @EnvironmentObject var board: BoardStore
     @Environment(\.dismiss) var dismiss
     @State private var title = ""
-    @State private var body = ""
+    @State private var cardBody = ""
     var forceLocal: Bool = false
     @State private var project: String
 
@@ -603,7 +603,7 @@ struct CreateCardView: View {
                 .font(.system(.caption, design: .rounded))
                 .foregroundStyle(.secondary)
             TextField("Title", text: $title).textFieldStyle(.roundedBorder)
-            TextEditor(text: $body)
+            TextEditor(text: $cardBody)
                 .frame(minHeight: 100)
                 .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.secondary.opacity(0.3)))
             HStack(spacing: 12) {
@@ -633,7 +633,7 @@ struct CreateCardView: View {
                 PixelButton(title: "Create card", icon: "plus") {
                     guard !title.trimmingCharacters(in: .whitespaces).isEmpty else { return }
                     let card = BoardCard(
-                        title: title, body: body, project: project,
+                        title: title, body: cardBody, project: project,
                         status: status, priority: priority,
                         labels: labelsText.split(separator: ",")
                             .map { $0.trimmingCharacters(in: .whitespaces) }

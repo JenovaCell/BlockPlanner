@@ -1,4 +1,4 @@
-Version 0.3.0. See CHANGELOG.md for history.
+Version 0.3.1. See CHANGELOG.md for history.
 
 # Block Planner
 
@@ -22,7 +22,7 @@ A native macOS planner in an original Minecraft inspired stylized voxel style. N
 
 ## Projects board
 
-Version 0.2.0 added a Projects section, a Jira like kanban for tracking BlockPlanner and your other repos. Version 0.3.0 splits it into per repo boards.
+Version 0.2.0 added a Projects section, a Jira like kanban for tracking BlockPlanner and your other repos. Version 0.3.1 splits it into per repo boards.
 
 Pick a board at the top of Projects, or from the board list under Projects in the sidebar. All Projects is the combined view with a repo chip on every card. Each enabled repo gets its own board showing only that repo cards, with its name, open and done counts, and filters scoped to that repo, including its own sprints. The Local board holds cards saved on this Mac only. Board chips and the sidebar list show open card counts, and the app remembers which board you left open. New cards default to the open board, so creating from a repo board files the issue in that repo, and creating from Local makes a local card. Offline with no token, boards group local cards by project name instead.
 

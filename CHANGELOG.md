@@ -1,5 +1,8 @@
 # BlockPlanner changelog
 
+## 0.3.1, Dec 31, 2026
+Fixed first compile error on Hylian: renamed a card body state property that collided with SwiftUI View body, and removed deprecated EventKit authorization checks.
+
 ## 0.3.0, Dec 30, 2026
 Per repo boards. Projects now opens with a board selector: All Projects for the combined view, one board per enabled repo so each repo stays its own entity, and a Local board for cards saved on this Mac. A repo board shows only that repo cards across Backlog, To Do, In Progress, Review, and Done, with the repo name, open and done counts, and search, label, assignee, priority, and sprint filters scoped to that repo, including its own milestones. New cards default to the open board, creating a GitHub issue in that repo or a local card on the Local board. The sidebar lists boards with open counts under Projects. The open board persists in planner.json. Offline, boards group local cards by project name. Drag and drop, card detail, comments, sprint view, and GitHub sync work the same on every board. Not yet compile tested on Hylian.
 
