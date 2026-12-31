@@ -169,6 +169,87 @@ enum BoardSeed {
     }
 }
 
+// Which board is open in Projects. All Projects is the combined
+// view. A repo board shows only that repo GitHub issues, so each
+// repo stays its own entity. A project board does the same for
+// local cards grouped by project name. Local shows every local card.
+enum BoardSelection: Equatable {
+    case all
+    case local
+    case repo(String)
+    case project(String)
+
+    var storageValue: String {
+        switch self {
+        case .all: return "all"
+        case .local: return "local"
+        case .repo(let name): return "repo:\(name)"
+        case .project(let name): return "project:\(name)"
+        }
+    }
+
+    init(storageValue: String) {
+        if storageValue == "local" {
+            self = .local
+        } else if storageValue.hasPrefix("repo:") {
+            self = .repo(String(storageValue.dropFirst(5)))
+        } else if storageValue.hasPrefix("project:") {
+            self = .project(String(storageValue.dropFirst(8)))
+        } else {
+            self = .all
+        }
+    }
+
+    var title: String {
+        switch self {
+        case .all: return "All Projects"
+        case .local: return "Local"
+        case .repo(let name), .project(let name): return name
+        }
+    }
+
+    var icon: String {
+        switch self {
+        case .all: return "square.grid.2x2.fill"
+        case .local: return "internaldrive.fill"
+        case .repo: return "folder.fill"
+        case .project: return "folder.fill"
+        }
+    }
+
+    // Map a saved board to what exists right now. A repo board
+    // becomes that project board when the token goes away, and the
+    // other way around. A repo that is no longer enabled falls
+    // back to All Projects.
+    func normalized(synced: Bool, enabledRepos: [String]) -> BoardSelection {
+        switch self {
+        case .all, .local:
+            return self
+        case .repo(let name):
+            if synced {
+                return enabledRepos.contains(name) ? self : .all
+            }
+            return .project(name)
+        case .project(let name):
+            if synced {
+                return enabledRepos.contains(name) ? .repo(name) : .local
+            }
+            return self
+        }
+    }
+
+    // Local cards never leak into a repo board or the combined
+    // GitHub view, and GitHub cards never leak into Local.
+    func includes(_ card: BoardCard, synced: Bool) -> Bool {
+        switch self {
+        case .all: return synced ? !card.isLocal : true
+        case .local: return card.isLocal
+        case .repo(let name): return !card.isLocal && card.project == name
+        case .project(let name): return card.isLocal && card.project == name
+        }
+    }
+}
+
 // MARK: - Keychain
 
 enum KeychainStore {
@@ -439,6 +520,9 @@ final class BoardStore: ObservableObject {
     @Published var username = ""
     @Published var hasToken = KeychainStore.loadToken() != nil
     @Published var milestones: [String] = []
+    // Sprint names kept per repo so a repo board only offers its
+    // own milestones in the filter.
+    @Published var milestonesByRepo: [String: [String]] = [:]
 
     private var client: GitHubClient? {
         guard let token = KeychainStore.loadToken() else { return nil }
@@ -462,14 +546,20 @@ final class BoardStore: ObservableObject {
             username = try await client.currentUser()
             var loaded: [BoardCard] = []
             var milestoneSet = Set<String>()
+            var byRepo: [String: [String]] = [:]
             for repo in store.data.githubRepos {
                 loaded += try await client.cards(repo: repo)
                 if let names = try? await client.milestones(repo: repo) {
                     milestoneSet.formUnion(names)
+                    byRepo[repo] = names.sorted()
                 }
             }
-            cards = loaded
+            // Local cards ride along so the Local board works while
+            // synced. BoardSelection keeps them out of repo boards
+            // and out of the combined GitHub view.
+            cards = loaded + store.data.localCards
             milestones = milestoneSet.sorted()
+            milestonesByRepo = byRepo
             statusMessage = "Synced with GitHub as \(username). \(loaded.count) cards across \(store.data.githubRepos.count) repos."
         } catch {
             cards = store.data.localCards

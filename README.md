@@ -1,4 +1,4 @@
-Version 0.2.0. See CHANGELOG.md for history.
+Version 0.3.0. See CHANGELOG.md for history.
 
 # Block Planner
 
@@ -22,22 +22,24 @@ A native macOS planner in an original Minecraft inspired stylized voxel style. N
 
 ## Projects board
 
-Version 0.2.0 adds a Projects section, a Jira like kanban for tracking BlockPlanner and your other repos.
+Version 0.2.0 added a Projects section, a Jira like kanban for tracking BlockPlanner and your other repos. Version 0.3.0 splits it into per repo boards.
 
-Columns are Backlog, To Do, In Progress, Review, and Done. Drag cards between columns, or use the move menu on any card. Cards show project, labels, priority, assignee, sprint, due date, comment count, and linked pull request. Click a card to edit title, description, status, priority, assignee, sprint, labels, and due date, add comments, close or reopen, or open it in GitHub. Filters cover search, project, label, assignee, priority, and sprint. Sprint view groups the board by milestone.
+Pick a board at the top of Projects, or from the board list under Projects in the sidebar. All Projects is the combined view with a repo chip on every card. Each enabled repo gets its own board showing only that repo cards, with its name, open and done counts, and filters scoped to that repo, including its own sprints. The Local board holds cards saved on this Mac only. Board chips and the sidebar list show open card counts, and the app remembers which board you left open. New cards default to the open board, so creating from a repo board files the issue in that repo, and creating from Local makes a local card. Offline with no token, boards group local cards by project name instead.
+
+Columns are Backlog, To Do, In Progress, Review, and Done. Drag cards between columns, or use the move menu on any card. Cards show project, labels, priority, assignee, sprint, due date, comment count, and linked pull request. Click a card to edit title, description, status, priority, assignee, sprint, labels, and due date, add comments, close or reopen, or open it in GitHub. Filters cover search, label, assignee, priority, and sprint, all scoped to the open board. Sprint view groups the board by milestone.
 
 GitHub sync setup:
 
 1. Create a personal access token on GitHub with repo access.
 2. Open Settings in Block Planner and paste it into the GitHub projects section.
 3. Click Save token, then Test connection. Your GitHub username shows when it works.
-4. Pick which repos appear on the board with the checklist. Your JenovaCell repos are checked by default.
+4. Pick which repos get boards with the checklist. Your JenovaCell repos are checked by default, and each checked repo becomes its own board in Projects.
 
 The token saves in your Mac Keychain only. It never goes into planner data and never needs to be shared in chat.
 
 GitHub Issues are the shared source of truth. Muse reads and writes the same issues through its GitHub connection, so a card Muse creates or moves shows up on your board, and a card you move updates the issue for Muse. Status, priority, and due dates ride on labels. The exact convention both sides follow is in BOARD.md.
 
-No token yet? The board works offline with local cards marked Local, seeded with BlockPlanner starter cards and a placeholder for each repo. Local cards save on this Mac and come back if you remove the token later.
+No token yet? The boards work offline with local cards marked Local, grouped into a board per project name and seeded with BlockPlanner starter cards plus a placeholder for each repo. Local cards save on this Mac, stay on the Local board while GitHub sync is on, and come back as project boards if you remove the token later.
 
 
 ## Build and run on Hylian

@@ -65,6 +65,7 @@ struct BlockPlannerApp: App {
 struct ContentView: View {
     @EnvironmentObject var store: PlannerStore
     @EnvironmentObject var assets: UserAssetStore
+    @EnvironmentObject var board: BoardStore
     @State private var section: Section = .dashboard
 
     var body: some View {
@@ -90,7 +91,7 @@ struct ContentView: View {
                             Text("Create. Explore. Plan.")
                                 .font(.system(size: 11, weight: .medium, design: .rounded))
                                 .foregroundStyle(.white.opacity(0.65))
-                            Text("Version 0.2.0")
+                            Text("Version 0.3.0")
                                 .font(.system(size: 10, weight: .medium, design: .rounded))
                                 .foregroundStyle(.white.opacity(0.45))
                         }
@@ -125,6 +126,9 @@ struct ContentView: View {
                                     radius: 10, x: 0, y: 5)
                         }
                         .buttonStyle(.plain)
+                        if item == .projects && section == .projects {
+                            sidebarBoards
+                        }
                     }
                     Spacer()
                     XPBar(progress: store.xpProgress, level: store.level)
@@ -169,5 +173,71 @@ struct ContentView: View {
                 store.events.refresh()
             }
         }
+    }
+
+    // Board list under Projects in the sidebar, mirroring the
+    // selector at the top of the Projects view. Counts are open
+    // cards. Picking one opens that board.
+    private var sidebarBoardOptions: [BoardSelection] {
+        var list: [BoardSelection] = [.all]
+        if board.isSynced {
+            list += store.data.githubRepos.map { .repo($0) }
+        } else {
+            let names = Set(store.data.localCards.map(\.project))
+                .union(BoardSeed.defaultRepos)
+            list += names.sorted().map { .project($0) }
+        }
+        list.append(.local)
+        return list
+    }
+
+    private func sidebarOpenCount(_ option: BoardSelection) -> Int {
+        let source = board.cards.isEmpty ? store.data.localCards : board.cards
+        return source.filter {
+            option.includes($0, synced: board.isSynced) && $0.status != .done
+        }.count
+    }
+
+    private var sidebarBoards: some View {
+        ScrollView(showsIndicators: false) {
+            VStack(alignment: .leading, spacing: 3) {
+                ForEach(sidebarBoardOptions, id: \.storageValue) { option in
+                    let isOpen = BoardSelection(storageValue: store.data.selectedBoard)
+                        .normalized(synced: board.isSynced,
+                                    enabledRepos: store.data.githubRepos) == option
+                    Button {
+                        store.data.selectedBoard = option.storageValue
+                        section = .projects
+                        SoundManager.shared.play(.click, enabled: store.data.soundOn)
+                    } label: {
+                        HStack(spacing: 7) {
+                            Image(systemName: option.icon)
+                                .font(.system(size: 11))
+                                .frame(width: 16)
+                            Text(option.title)
+                                .font(.system(.caption, design: .rounded).weight(.semibold))
+                                .lineLimit(1)
+                            Spacer()
+                            Text("\(sidebarOpenCount(option))")
+                                .font(.system(.caption2, design: .rounded).weight(.bold))
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 1)
+                                .background(Capsule().fill(Color.white.opacity(isOpen ? 0.3 : 0.14)))
+                        }
+                        .foregroundStyle(isOpen ? .white : .white.opacity(0.72))
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 5)
+                        .background(
+                            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                                .fill(isOpen ? Color.white.opacity(0.2) : Color.clear)
+                        )
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(.leading, 14)
+            .padding(.vertical, 2)
+        }
+        .frame(maxHeight: 240)
     }
 }

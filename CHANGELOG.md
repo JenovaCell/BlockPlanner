@@ -1,5 +1,8 @@
 # BlockPlanner changelog
 
+## 0.3.0, Dec 30, 2026
+Per repo boards. Projects now opens with a board selector: All Projects for the combined view, one board per enabled repo so each repo stays its own entity, and a Local board for cards saved on this Mac. A repo board shows only that repo cards across Backlog, To Do, In Progress, Review, and Done, with the repo name, open and done counts, and search, label, assignee, priority, and sprint filters scoped to that repo, including its own milestones. New cards default to the open board, creating a GitHub issue in that repo or a local card on the Local board. The sidebar lists boards with open counts under Projects. The open board persists in planner.json. Offline, boards group local cards by project name. Drag and drop, card detail, comments, sprint view, and GitHub sync work the same on every board. Not yet compile tested on Hylian.
+
 ## 0.2.0, Dec 30, 2026
 Projects kanban. New Projects section with Backlog, To Do, In Progress, Review, and Done columns, drag and drop plus move menus, card detail editing, comments, create card, filters, and sprint view by milestone. GitHub Issues sync through a personal access token saved in the macOS Keychain, with repo checklist in Settings and status, priority, and due date labels documented in BOARD.md so Muse and the app share one board. Offline local board with seeded BlockPlanner cards and repo placeholders when no token is saved. Not yet compile tested on Hylian.
 

@@ -1,15 +1,16 @@
 import SwiftUI
 
-// Jira like Projects board. Columns are card statuses, cards drag
-// between them, and every card also has a move menu as a fallback.
-// With a GitHub token the cards are real issues. Without one the
-// board is local and cards are marked Local.
+// Jira like Projects boards. A board selector at the top picks
+// All Projects, one board per enabled repo, or the Local board, so
+// each repo stays its own entity. Without a GitHub token the boards
+// are local projects grouped by project name. Columns are card
+// statuses, cards drag between them, and every card also has a
+// move menu as a fallback.
 
 struct ProjectsView: View {
     @EnvironmentObject var store: PlannerStore
     @EnvironmentObject var board: BoardStore
     @State private var search = ""
-    @State private var repoFilter = "All projects"
     @State private var labelFilter = "All labels"
     @State private var assigneeFilter = "Anyone"
     @State private var priorityFilter = "Any priority"
@@ -18,9 +19,45 @@ struct ProjectsView: View {
     @State private var selected: BoardCard? = nil
     @State private var creating = false
 
+    // The open board, mapped to what exists right now. A repo
+    // board saved while synced becomes that project board when the
+    // token goes away, and the other way around. A board for a repo
+    // that is no longer enabled falls back to All Projects.
+    private var selection: BoardSelection {
+        BoardSelection(storageValue: store.data.selectedBoard)
+            .normalized(synced: board.isSynced, enabledRepos: store.data.githubRepos)
+    }
+
+    // Boards offered in the selector: All Projects, one per enabled
+    // repo while synced or one per local project while offline,
+    // then Local.
+    private var boards: [BoardSelection] {
+        var list: [BoardSelection] = [.all]
+        if board.isSynced {
+            list += store.data.githubRepos.map { .repo($0) }
+        } else {
+            let names = Set(board.cards.filter(\.isLocal).map(\.project))
+                .union(BoardSeed.defaultRepos)
+            list += names.sorted().map { .project($0) }
+        }
+        list.append(.local)
+        return list
+    }
+
+    private func cards(on boardSelection: BoardSelection) -> [BoardCard] {
+        board.cards.filter { boardSelection.includes($0, synced: board.isSynced) }
+    }
+
+    private func openCount(on boardSelection: BoardSelection) -> Int {
+        cards(on: boardSelection).filter { $0.status != .done }.count
+    }
+
+    // Cards on the open board before the filter bar narrows them.
+    // Every filter option below is scoped to this set.
+    private var boardCards: [BoardCard] { cards(on: selection) }
+
     private var filtered: [BoardCard] {
-        board.cards.filter { card in
-            if repoFilter != "All projects" && card.project != repoFilter { return false }
+        boardCards.filter { card in
             if labelFilter != "All labels" && !card.displayLabels.contains(labelFilter) { return false }
             if assigneeFilter != "Anyone" && card.assignee != assigneeFilter { return false }
             if priorityFilter != "Any priority" && card.priority.rawValue != priorityFilter { return false }
@@ -33,23 +70,49 @@ struct ProjectsView: View {
         }
     }
 
-    private var projects: [String] {
-        Array(Set(board.cards.map(\.project))).sorted()
-    }
     private var allLabels: [String] {
-        Array(Set(board.cards.flatMap(\.displayLabels))).sorted()
+        Array(Set(boardCards.flatMap(\.displayLabels))).sorted()
     }
     private var assignees: [String] {
-        Array(Set(board.cards.map(\.assignee).filter { !$0.isEmpty })).sorted()
+        Array(Set(boardCards.map(\.assignee).filter { !$0.isEmpty })).sorted()
     }
     private var sprints: [String] {
-        let fromCards = Set(board.cards.map(\.milestone).filter { !$0.isEmpty })
-        return Array(fromCards.union(board.milestones)).sorted()
+        let fromCards = Set(boardCards.map(\.milestone).filter { !$0.isEmpty })
+        switch selection {
+        case .repo(let name):
+            return Array(fromCards.union(board.milestonesByRepo[name] ?? [])).sorted()
+        case .all:
+            return Array(fromCards.union(board.milestones)).sorted()
+        case .local, .project:
+            return fromCards.sorted()
+        }
+    }
+
+    // New cards land on the open board: that repo while synced, a
+    // local card on Local and project boards.
+    private var createDefaultProject: String {
+        switch selection {
+        case .repo(let name), .project(let name):
+            return name
+        case .all:
+            return board.isSynced
+                ? (store.data.githubRepos.first ?? "BlockPlanner")
+                : "BlockPlanner"
+        case .local:
+            return "BlockPlanner"
+        }
+    }
+    private var createIsLocal: Bool {
+        switch selection {
+        case .local, .project: return true
+        case .all, .repo: return !board.isSynced
+        }
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             header
+            boardSelector
             filterBar
             if sprintView {
                 sprintBoard
@@ -59,13 +122,21 @@ struct ProjectsView: View {
         }
         .padding(20)
         .task { await board.refresh(store: store) }
+        .onChange(of: store.data.selectedBoard) { _, _ in
+            // Filters are scoped per board, so start clean on switch.
+            labelFilter = "All labels"
+            assigneeFilter = "Anyone"
+            priorityFilter = "Any priority"
+            milestoneFilter = "All sprints"
+        }
         .sheet(item: $selected) { card in
             CardDetailView(card: card)
                 .environmentObject(store)
                 .environmentObject(board)
         }
         .sheet(isPresented: $creating) {
-            CreateCardView()
+            CreateCardView(defaultProject: createDefaultProject,
+                           forceLocal: createIsLocal)
                 .environmentObject(store)
                 .environmentObject(board)
         }
@@ -74,7 +145,10 @@ struct ProjectsView: View {
     private var header: some View {
         HStack(alignment: .center, spacing: 14) {
             VStack(alignment: .leading, spacing: 3) {
-                Text("Projects").pixelTitle(28)
+                Text(selection.title).pixelTitle(28)
+                Text(boardSubtitle)
+                    .font(.system(.caption, design: .rounded).weight(.semibold))
+                    .foregroundStyle(Palette.violet)
                 Text(board.statusMessage)
                     .font(.system(.caption, design: .rounded))
                     .foregroundStyle(.secondary)
@@ -91,13 +165,78 @@ struct ProjectsView: View {
         }
     }
 
+    private var boardSubtitle: String {
+        let open = openCount(on: selection)
+        let done = boardCards.filter { $0.status == .done }.count
+        switch selection {
+        case .all:
+            return board.isSynced
+                ? "Every enabled repo on one board. \(open) open, \(done) done."
+                : "Every local project on one board. \(open) open, \(done) done."
+        case .local:
+            return "Cards saved on this Mac only. \(open) open, \(done) done."
+        case .repo(let name):
+            return "\(BoardSeed.owner)/\(name) board. \(open) open, \(done) done."
+        case .project(let name):
+            return "\(name) local board. \(open) open, \(done) done."
+        }
+    }
+
+    private var boardSelector: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(boards, id: \.storageValue) { option in
+                    boardChip(option)
+                }
+            }
+            .padding(.vertical, 2)
+        }
+    }
+
+    private func boardChip(_ option: BoardSelection) -> some View {
+        let isOpen = option == selection
+        return Button {
+            store.data.selectedBoard = option.storageValue
+            SoundManager.shared.play(.click, enabled: store.data.soundOn)
+        } label: {
+            HStack(spacing: 7) {
+                Image(systemName: option.icon)
+                Text(option.title)
+                    .font(.system(.subheadline, design: .rounded).weight(.bold))
+                    .lineLimit(1)
+                Text("\(openCount(on: option))")
+                    .font(.system(.caption, design: .rounded).weight(.bold))
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 2)
+                    .background(Capsule().fill(isOpen
+                        ? Color.white.opacity(0.28)
+                        : Palette.violet.opacity(0.14)))
+            }
+            .foregroundStyle(isOpen ? .white : Palette.navyDeep)
+            .padding(.horizontal, 13)
+            .padding(.vertical, 8)
+            .background(
+                Capsule().fill(isOpen
+                    ? AnyShapeStyle(LinearGradient(colors: [Palette.grass, Palette.grassDeep],
+                                                   startPoint: .top, endPoint: .bottom))
+                    : AnyShapeStyle(Color.white.opacity(0.75)))
+            )
+            .overlay(
+                Capsule().stroke(isOpen ? Color.white.opacity(0.4)
+                                        : Palette.violet.opacity(0.25), lineWidth: 1)
+            )
+            .shadow(color: isOpen ? Palette.grassDeep.opacity(0.45) : .clear,
+                    radius: 7, x: 0, y: 3)
+        }
+        .buttonStyle(.plain)
+        .help("Open the \(option.title) board")
+    }
+
     private var filterBar: some View {
         HStack(spacing: 10) {
             TextField("Search cards", text: $search)
                 .textFieldStyle(.roundedBorder)
                 .frame(minWidth: 170)
-            filterPicker("Project", selection: $repoFilter,
-                         options: ["All projects"] + projects)
             filterPicker("Label", selection: $labelFilter,
                          options: ["All labels"] + allLabels)
             filterPicker("Assignee", selection: $assigneeFilter,
@@ -171,7 +310,7 @@ struct ProjectsView: View {
             ScrollView {
                 VStack(spacing: 10) {
                     ForEach(cards) { card in
-                        CardFace(card: card) { selected = card }
+                        CardFace(card: card, showProject: selection == .all || selection == .local) { selected = card }
                     }
                     if cards.isEmpty {
                         Text("Drop cards here")
@@ -210,6 +349,7 @@ struct ProjectsView: View {
 
 struct CardFace: View {
     var card: BoardCard
+    var showProject: Bool = true
     var onOpen: () -> Void
     @EnvironmentObject var store: PlannerStore
     @EnvironmentObject var board: BoardStore
@@ -238,7 +378,7 @@ struct CardFace: View {
                 .frame(width: 24)
             }
             HStack(spacing: 6) {
-                chip(card.project, color: Palette.violet)
+                if showProject { chip(card.project, color: Palette.violet) }
                 if card.isLocal { chip("Local", color: Palette.goldDeep) }
                 if card.priority != .none {
                     chip(card.priority.rawValue, color: card.priority.color)
@@ -426,7 +566,13 @@ struct CreateCardView: View {
     @Environment(\.dismiss) var dismiss
     @State private var title = ""
     @State private var body = ""
-    @State private var project = "BlockPlanner"
+    var forceLocal: Bool = false
+    @State private var project: String
+
+    init(defaultProject: String = "BlockPlanner", forceLocal: Bool = false) {
+        self.forceLocal = forceLocal
+        _project = State(initialValue: defaultProject)
+    }
     @State private var status: CardStatus = .backlog
     @State private var priority: CardPriority = .none
     @State private var assignee = ""
@@ -435,16 +581,25 @@ struct CreateCardView: View {
     @State private var hasDue = false
     @State private var due = Date()
 
+    private var makesLocalCard: Bool { forceLocal || !board.isSynced }
+
     private var projectOptions: [String] {
-        board.isSynced ? store.data.githubRepos : BoardSeed.defaultRepos
+        if makesLocalCard {
+            let names = Set(board.cards.filter(\.isLocal).map(\.project))
+                .union(BoardSeed.defaultRepos).union([project])
+            return names.sorted()
+        }
+        return store.data.githubRepos.contains(project)
+            ? store.data.githubRepos
+            : store.data.githubRepos + [project]
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text("New card").pixelTitle(22)
-            Text(board.isSynced
-                 ? "This creates a real GitHub issue in the chosen repo."
-                 : "No GitHub token saved, so this card stays local on this Mac.")
+            Text(makesLocalCard
+                 ? "This card stays local on this Mac, on the \(project) board."
+                 : "This creates a real GitHub issue in \(project).")
                 .font(.system(.caption, design: .rounded))
                 .foregroundStyle(.secondary)
             TextField("Title", text: $title).textFieldStyle(.roundedBorder)
@@ -485,7 +640,7 @@ struct CreateCardView: View {
                             .filter { !$0.isEmpty },
                         assignee: assignee, milestone: milestone,
                         dueDate: hasDue ? due : nil,
-                        isLocal: !board.isSynced)
+                        isLocal: makesLocalCard)
                     Task { await board.create(card: card, store: store) }
                     dismiss()
                 }

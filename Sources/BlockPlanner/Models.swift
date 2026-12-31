@@ -97,6 +97,9 @@ struct PlannerData: Codable {
     var localCards: [BoardCard] = []
     var boardSeeded: Bool = false
     var githubRepos: [String] = BoardSeed.defaultRepos
+    // Which Projects board is open, stored as a BoardSelection value
+    // like all, local, repo:BlockPlanner, or project:BlockPlanner.
+    var selectedBoard: String = "all"
 
     init() {}
 
@@ -117,6 +120,7 @@ struct PlannerData: Codable {
         localCards = try box.decodeIfPresent([BoardCard].self, forKey: .localCards) ?? []
         boardSeeded = try box.decodeIfPresent(Bool.self, forKey: .boardSeeded) ?? false
         githubRepos = try box.decodeIfPresent([String].self, forKey: .githubRepos) ?? BoardSeed.defaultRepos
+        selectedBoard = try box.decodeIfPresent(String.self, forKey: .selectedBoard) ?? "all"
     }
 }
 

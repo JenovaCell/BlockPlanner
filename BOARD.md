@@ -57,21 +57,49 @@ One due label per issue. Remove it when the date goes away.
 5. Linked pull requests are pull requests whose title or body
    mentions the issue number, like `Fixes #12`.
 
+## Boards, one per repo
+
+Since version 0.3.0 each repo is its own board and its own entity.
+The board selector at the top of Projects, mirrored by the board
+list under Projects in the sidebar, offers:
+
+1. All Projects: every enabled repo on one board, repo chip on
+   every card.
+2. One board per enabled repo: only that repo issues, with its
+   name, open and done counts, and search, label, assignee,
+   priority, and sprint filters scoped to that repo. Sprint filter
+   options come from that repo milestones plus milestones already
+   on its cards.
+3. Local: cards saved on the Mac only, never synced.
+
+The open board persists in planner.json as selectedBoard, stored
+as all, local, repo:Name, or project:Name. New cards default to
+the open board. Creating from a repo board files a GitHub issue in
+that repo. Creating from Local, or from an offline project board,
+makes a local card. Drag and drop, move menus, card detail,
+comments, and sprint view behave the same on every board. Local
+cards never appear on a repo board or in the combined GitHub view,
+and GitHub cards never appear on Local.
+
 ## Repos on the board
 
 Default repos under JenovaCell: BlockPlanner, ESP32-KVM-Touchscreen,
 FreeDisplay, Safari_Rewind, Tesla, zero-rax, Claud, Smoll, KVM_3MF,
 zfold8Uultragrip, HBPi3Display. Scott can change the checklist in
-Settings. Muse should only create or move issues in repos Scott has
+Settings. Each checked repo gets its own board. Unchecking a repo
+removes its board and falls back to All Projects if it was open.
+Muse should only create or move issues in repos Scott has
 on the board, unless he asks for another repo by name.
 
 ## Local mode
 
-Without a GitHub token in Settings, the app board is local. Local
-cards save in planner.json on the Mac and are marked Local. They do
-not sync to GitHub or to Muse. Once a token is saved, the board
-shows GitHub issues instead. Local cards stay saved and return if
-the token is removed.
+Without a GitHub token in Settings, the app boards are local.
+Local cards save in planner.json on the Mac, are marked Local, and
+group into one board per project name, plus All Projects and Local.
+They do not sync to GitHub or to Muse. Once a token is saved, repo
+boards show GitHub issues and local cards move to the Local board.
+If the token is removed, a saved repo board reopens as that
+project board with its local cards.
 
 ## Token handling
 
