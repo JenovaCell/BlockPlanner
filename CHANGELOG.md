@@ -1,5 +1,8 @@
 # BlockPlanner changelog
 
+## 0.3.2, Dec 31, 2026
+Color fix from first run screenshot: light panels now carry dark navy text in every appearance, app uses light appearance consistently, and the XP bar shows an empty track at 0 percent instead of a full bar.
+
 ## 0.3.1, Dec 31, 2026
 Fixed first compile error on Hylian: renamed a card body state property that collided with SwiftUI View body, and removed deprecated EventKit authorization checks.
 

@@ -98,6 +98,7 @@ struct BlockPanel<Content: View>: View {
 
     var body: some View {
         content
+            .foregroundStyle(dark ? Color.white : Palette.ink)
             .padding(18)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(
@@ -223,12 +224,13 @@ struct XPBar: View {
             }
             GeometryReader { geo in
                 ZStack(alignment: .leading) {
-                    Capsule().fill(Color.black.opacity(0.45))
+                    Capsule().fill(Color.black.opacity(0.35))
+                    Capsule().stroke(Color.white.opacity(0.35), lineWidth: 1)
                     Capsule()
                         .fill(LinearGradient(colors: [Color(red: 0.55, green: 0.98, blue: 0.35),
                                                       Color(red: 0.25, green: 0.80, blue: 0.30)],
                                              startPoint: .leading, endPoint: .trailing))
-                        .frame(width: max(10, min(1, max(0, progress))) * geo.size.width)
+                        .frame(width: progress <= 0 ? 0 : max(10, min(1, progress) * geo.size.width))
                         .shadow(color: Palette.grass.opacity(0.8), radius: 6, x: 0, y: 0)
                 }
             }

@@ -171,7 +171,7 @@ struct CalendarView: View {
                     }
                     BlockPanel(kind: .wood) {
                         VStack(alignment: .leading, spacing: 10) {
-                            Text("Add event").pixelTitle(19).foregroundStyle(.white)
+                            Text("Add event").pixelTitle(19)
                             TextField("Quest title", text: $newTitle).textFieldStyle(.roundedBorder)
                             DatePicker("Starts", selection: $newDate)
                             PixelButton(title: "Add to Apple Calendar", icon: "plus") {
@@ -180,7 +180,7 @@ struct CalendarView: View {
                                 newTitle = ""
                             }
                             if !events.calendarGranted {
-                                Text("Connect Calendar first. Sample quests stay read only.").foregroundStyle(.white)
+                                Text("Connect Calendar first. Sample quests stay read only.").foregroundStyle(.secondary)
                             }
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)

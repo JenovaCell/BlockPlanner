@@ -37,6 +37,7 @@ struct BlockPlannerApp: App {
                 .environmentObject(assets)
                 .environmentObject(board)
                 .frame(minWidth: 980, minHeight: 680)
+                .preferredColorScheme(.light)
                 .onAppear {
                     store.events.refresh()
                     store.weather.refresh(latitude: store.data.latitude, longitude: store.data.longitude)
@@ -91,7 +92,7 @@ struct ContentView: View {
                             Text("Create. Explore. Plan.")
                                 .font(.system(size: 11, weight: .medium, design: .rounded))
                                 .foregroundStyle(.white.opacity(0.65))
-                            Text("Version 0.3.1")
+                            Text("Version 0.3.2")
                                 .font(.system(size: 10, weight: .medium, design: .rounded))
                                 .foregroundStyle(.white.opacity(0.45))
                         }
