@@ -19,14 +19,17 @@ struct ProjectsView: View {
     @State private var sprintView = false
     @State private var selected: BoardCard? = nil
     @State private var creating = false
+    @State private var boardToDelete: BoardSelection? = nil
 
     // The open board, mapped to what exists right now. A repo
     // board saved while synced becomes that project board when the
     // token goes away, and the other way around. A board for a repo
     // that is no longer enabled falls back to All Projects.
     private var selection: BoardSelection {
-        BoardSelection(storageValue: store.data.selectedBoard)
+        let normalized = BoardSelection(storageValue: store.data.selectedBoard)
             .normalized(synced: board.isSynced, enabledRepos: store.data.githubRepos)
+        // A hidden board never stays open.
+        return store.data.hiddenBoards.contains(normalized.storageValue) ? .all : normalized
     }
 
     // Boards offered in the selector: All Projects, one per enabled
@@ -42,7 +45,9 @@ struct ProjectsView: View {
             list += names.sorted().map { .project($0) }
         }
         list.append(.local)
-        return list
+        return list.filter {
+            $0 == .all || !store.data.hiddenBoards.contains($0.storageValue)
+        }
     }
 
     private func cards(on boardSelection: BoardSelection) -> [BoardCard] {
@@ -135,11 +140,60 @@ struct ProjectsView: View {
                 .environmentObject(store)
                 .environmentObject(board)
         }
+        .confirmationDialog(
+            boardToDelete.map { "Delete the \($0.title) board?" } ?? "Delete board?",
+            isPresented: Binding(get: { boardToDelete != nil },
+                                 set: { if !$0 { boardToDelete = nil } }),
+            titleVisibility: .visible
+        ) {
+            if let target = boardToDelete {
+                Button("Delete board", role: .destructive) {
+                    board.deleteBoard(target, store: store)
+                    boardToDelete = nil
+                }
+            }
+            Button("Cancel", role: .cancel) { boardToDelete = nil }
+        } message: {
+            Text(deleteMessage)
+        }
         .sheet(isPresented: $creating) {
             CreateCardView(defaultProject: createDefaultProject,
                            forceLocal: createIsLocal)
                 .environmentObject(store)
                 .environmentObject(board)
+        }
+    }
+
+    private var deleteMessage: String {
+        switch boardToDelete {
+        case .repo(let name):
+            return "This removes the \(name) board here and unchecks \(name) in Settings. It never deletes the GitHub repo or any GitHub issue."
+        case .project(let name):
+            return "This deletes the \(name) board and every local card on it. This cannot be undone."
+        default:
+            return ""
+        }
+    }
+
+    // Right click menu shared by board chips and sidebar boards.
+    @ViewBuilder
+    func boardMenu(_ option: BoardSelection) -> some View {
+        if option.canHide {
+            Button {
+                board.hideBoard(option, store: store)
+            } label: {
+                Label("Hide board", systemImage: "eye.slash.fill")
+            }
+        }
+        if option.canDelete {
+            Button(role: .destructive) {
+                boardToDelete = option
+            } label: {
+                Label("Delete board", systemImage: "trash.fill")
+            }
+        }
+        if !option.canHide && !option.canDelete {
+            Text("All Projects always stays")
         }
     }
 
@@ -234,7 +288,8 @@ struct ProjectsView: View {
                     radius: 7, x: 0, y: 3)
         }
         .buttonStyle(.plain)
-        .help("Open the \(option.title) board")
+        .help("Open the \(option.title) board. Right click to hide or delete it.")
+        .contextMenu { boardMenu(option) }
     }
 
     private var filterBar: some View {
@@ -385,7 +440,10 @@ struct CardFace: View {
             }
             HStack(spacing: 6) {
                 if showProject { chip(card.project, color: Palette.violet) }
+                chip(card.cardType.rawValue, color: card.cardType.color)
                 if card.isLocal { chip("Local", color: Palette.goldDeep) }
+                if card.shiproomed { chip("Shiproomed", color: Palette.grassDeep) }
+                if card.securityReview { chip("Security review", color: Palette.cherry) }
                 if card.priority != .none {
                     chip(card.priority.rawValue, color: card.priority.color)
                 }
@@ -452,77 +510,78 @@ struct CardDetailView: View {
     @EnvironmentObject var board: BoardStore
     @Environment(\.dismiss) var dismiss
     @State var card: BoardCard
-    @State private var labelsText: String
-    @State private var hasDue: Bool
-    @State private var due: Date
     @State private var comments: [BoardComment] = []
     @State private var newComment = ""
 
     init(card: BoardCard) {
         _card = State(initialValue: card)
-        _labelsText = State(initialValue: card.displayLabels.joined(separator: ", "))
-        _hasDue = State(initialValue: card.dueDate != nil)
-        _due = State(initialValue: card.dueDate ?? Date())
+    }
+
+    private var epics: [BoardCard] {
+        board.cards.filter { $0.cardType == .epic }
     }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
-                HStack {
-                    Text(card.key).pixelTitle(20)
-                    if card.isLocal {
-                        Text("Local")
-                            .font(.system(.caption, design: .rounded).weight(.bold))
-                            .foregroundStyle(scheme == .dark ? Palette.gold : Palette.goldDeep)
+        ZStack {
+            LinearGradient(colors: Palette.windowColors(scheme),
+                           startPoint: .topLeading, endPoint: .bottomTrailing)
+            VStack(spacing: 0) {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 16) {
+                        HStack {
+                            Text(card.key).pixelTitle(20)
+                            if card.isLocal {
+                                Text("Local")
+                                    .font(.system(.caption, design: .rounded).weight(.bold))
+                                    .foregroundStyle(scheme == .dark ? Palette.gold : Palette.goldDeep)
+                            }
+                            Spacer()
+                            if !card.linkedPR.isEmpty {
+                                Label(card.linkedPR, systemImage: "arrow.triangle.pull")
+                                    .font(.system(.caption, design: .rounded).weight(.semibold))
+                                    .foregroundStyle(.secondary)
+                            }
+                            if !card.htmlURL.isEmpty, let url = URL(string: card.htmlURL) {
+                                Link("Open in GitHub", destination: url)
+                            }
+                        }
+                        CardEditorFields(card: $card,
+                                         projectOptions: [card.project],
+                                         makesLocal: card.isLocal,
+                                         epics: epics,
+                                         showProjectPicker: false)
+                        Divider()
+                        Text("Comments").pixelTitle(17)
+                        ForEach(comments) { comment in
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text("\(comment.author)  •  \(comment.date.formatted(date: .abbreviated, time: .shortened))")
+                                    .font(.system(.caption, design: .rounded).weight(.bold))
+                                    .foregroundStyle(.secondary)
+                                Text(comment.body)
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(10)
+                            .background(RoundedRectangle(cornerRadius: 10).fill(Palette.cardFill(scheme)))
+                        }
+                        if comments.isEmpty {
+                            Text("No comments yet.").foregroundStyle(.secondary)
+                        }
+                        HStack(spacing: 10) {
+                            TextField("Add a comment", text: $newComment).textFieldStyle(.roundedBorder)
+                            PixelButton(title: "Comment", icon: "bubble.left.fill", gold: false) {
+                                let body = newComment
+                                newComment = ""
+                                Task {
+                                    await board.addComment(to: card, body: body, store: store)
+                                    comments = await board.loadComments(for: card)
+                                }
+                            }
+                        }
                     }
-                    Spacer()
-                    if !card.htmlURL.isEmpty, let url = URL(string: card.htmlURL) {
-                        Link("Open in GitHub", destination: url)
-                    }
-                    Button("Close") { dismiss() }
+                    .padding(22)
                 }
-                TextField("Title", text: $card.title).textFieldStyle(.roundedBorder)
-                Text("Description").font(.system(.caption, design: .rounded).weight(.bold))
-                TextEditor(text: $card.body)
-                    .frame(minHeight: 110)
-                    .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.secondary.opacity(0.3)))
+                Divider()
                 HStack(spacing: 12) {
-                    Picker("Status", selection: $card.status) {
-                        ForEach(CardStatus.allCases) { Text($0.rawValue).tag($0) }
-                    }
-                    Picker("Priority", selection: $card.priority) {
-                        ForEach(CardPriority.allCases) { Text($0.rawValue).tag($0) }
-                    }
-                }
-                HStack(spacing: 12) {
-                    TextField("Assignee", text: $card.assignee).textFieldStyle(.roundedBorder)
-                    TextField("Sprint or milestone", text: $card.milestone).textFieldStyle(.roundedBorder)
-                }
-                TextField("Labels, separated by commas", text: $labelsText)
-                    .textFieldStyle(.roundedBorder)
-                HStack(spacing: 12) {
-                    Toggle("Due date", isOn: $hasDue)
-                    if hasDue {
-                        DatePicker("", selection: $due, displayedComponents: .date)
-                            .labelsHidden()
-                    }
-                    if !card.linkedPR.isEmpty {
-                        Label(card.linkedPR, systemImage: "arrow.triangle.pull")
-                            .font(.system(.caption, design: .rounded).weight(.semibold))
-                            .foregroundStyle(.secondary)
-                    }
-                }
-                HStack(spacing: 12) {
-                    PixelButton(title: "Save card", icon: "checkmark") {
-                        card.labels = labelsText
-                            .split(separator: ",")
-                            .map { $0.trimmingCharacters(in: .whitespaces) }
-                            .filter { !$0.isEmpty }
-                        card.dueDate = hasDue ? due : nil
-                        let snapshot = card
-                        Task { await board.update(card: snapshot, store: store) }
-                        dismiss()
-                    }
                     PixelButton(title: card.status == .done ? "Reopen" : "Close card",
                                 icon: card.status == .done ? "arrow.uturn.backward" : "checkmark.seal",
                                 gold: false) {
@@ -531,131 +590,118 @@ struct CardDetailView: View {
                         Task { await board.update(card: snapshot, store: store) }
                         dismiss()
                     }
-                }
-                Divider()
-                Text("Comments").pixelTitle(17)
-                ForEach(comments) { comment in
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text("\(comment.author)  •  \(comment.date.formatted(date: .abbreviated, time: .shortened))")
-                            .font(.system(.caption, design: .rounded).weight(.bold))
-                            .foregroundStyle(.secondary)
-                        Text(comment.body)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(10)
-                    .background(RoundedRectangle(cornerRadius: 10).fill(Palette.cardFill(scheme)))
-                }
-                if comments.isEmpty {
-                    Text("No comments yet.").foregroundStyle(.secondary)
-                }
-                HStack(spacing: 10) {
-                    TextField("Add a comment", text: $newComment).textFieldStyle(.roundedBorder)
-                    PixelButton(title: "Comment", icon: "bubble.left.fill", gold: false) {
-                        let body = newComment
-                        newComment = ""
-                        Task {
-                            await board.addComment(to: card, body: body, store: store)
-                            comments = await board.loadComments(for: card)
-                        }
+                    Spacer()
+                    Button("Cancel") { dismiss() }
+                    PixelButton(title: "Save card", icon: "checkmark") {
+                        let snapshot = card
+                        Task { await board.update(card: snapshot, store: store) }
+                        dismiss()
                     }
                 }
+                .padding(.horizontal, 22)
+                .padding(.vertical, 14)
             }
-            .padding(20)
         }
-        .frame(width: 640, height: 720)
+        .frame(width: 700, height: 780)
         .task { comments = await board.loadComments(for: card) }
     }
 }
 
 struct CreateCardView: View {
+    @Environment(\.colorScheme) var scheme
     @EnvironmentObject var store: PlannerStore
     @EnvironmentObject var board: BoardStore
     @Environment(\.dismiss) var dismiss
-    @State private var title = ""
-    @State private var cardBody = ""
     var forceLocal: Bool = false
-    @State private var project: String
+    @State private var draft: BoardCard
+    @State private var createAnother = false
+    @State private var createdCount = 0
 
     init(defaultProject: String = "BlockPlanner", forceLocal: Bool = false) {
         self.forceLocal = forceLocal
-        _project = State(initialValue: defaultProject)
+        _draft = State(initialValue: BoardCard(title: "", project: defaultProject,
+                                               isLocal: forceLocal))
     }
-    @State private var status: CardStatus = .backlog
-    @State private var priority: CardPriority = .none
-    @State private var assignee = ""
-    @State private var milestone = ""
-    @State private var labelsText = ""
-    @State private var hasDue = false
-    @State private var due = Date()
 
     private var makesLocalCard: Bool { forceLocal || !board.isSynced }
 
     private var projectOptions: [String] {
         if makesLocalCard {
             let names = Set(board.cards.filter(\.isLocal).map(\.project))
-                .union(BoardSeed.defaultRepos).union([project])
+                .union(BoardSeed.defaultRepos).union([draft.project])
             return names.sorted()
         }
-        return store.data.githubRepos.contains(project)
+        return store.data.githubRepos.contains(draft.project)
             ? store.data.githubRepos
-            : store.data.githubRepos + [project]
+            : store.data.githubRepos + [draft.project]
+    }
+
+    private var epics: [BoardCard] {
+        board.cards.filter { $0.cardType == .epic }
+    }
+
+    private var canCreate: Bool {
+        !draft.title.trimmingCharacters(in: .whitespaces).isEmpty
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text("New card").pixelTitle(22)
-            Text(makesLocalCard
-                 ? "This card stays local on this Mac, on the \(project) board."
-                 : "This creates a real GitHub issue in \(project).")
-                .font(.system(.caption, design: .rounded))
-                .foregroundStyle(.secondary)
-            TextField("Title", text: $title).textFieldStyle(.roundedBorder)
-            TextEditor(text: $cardBody)
-                .frame(minHeight: 100)
-                .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.secondary.opacity(0.3)))
-            HStack(spacing: 12) {
-                Picker("Project", selection: $project) {
-                    ForEach(projectOptions, id: \.self) { Text($0).tag($0) }
+        ZStack {
+            LinearGradient(colors: Palette.windowColors(scheme),
+                           startPoint: .topLeading, endPoint: .bottomTrailing)
+            VStack(spacing: 0) {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 14) {
+                        HStack(alignment: .firstTextBaseline) {
+                            Text("New card").pixelTitle(24)
+                            Spacer()
+                            if createdCount > 0 {
+                                Text("\(createdCount) created")
+                                    .font(.system(.caption, design: .rounded).weight(.semibold))
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                        Text(makesLocalCard
+                             ? "This card stays local on this Mac, on the \(draft.project) board."
+                             : "This creates a real GitHub issue in \(draft.project). Extra fields ride on labels and structured sections in the issue body.")
+                            .font(.system(.caption, design: .rounded))
+                            .foregroundStyle(.secondary)
+                        CardEditorFields(card: $draft,
+                                         projectOptions: projectOptions,
+                                         makesLocal: makesLocalCard,
+                                         epics: epics)
+                    }
+                    .padding(22)
                 }
-                Picker("Status", selection: $status) {
-                    ForEach(CardStatus.allCases) { Text($0.rawValue).tag($0) }
+                Divider()
+                HStack(spacing: 14) {
+                    Toggle("Create another", isOn: $createAnother)
+                    Spacer()
+                    Button("Cancel") { dismiss() }
+                    PixelButton(title: "Create", icon: "plus") { create() }
+                        .disabled(!canCreate)
+                        .opacity(canCreate ? 1 : 0.45)
                 }
-                Picker("Priority", selection: $priority) {
-                    ForEach(CardPriority.allCases) { Text($0.rawValue).tag($0) }
-                }
+                .padding(.horizontal, 22)
+                .padding(.vertical, 14)
             }
-            HStack(spacing: 12) {
-                TextField("Assignee", text: $assignee).textFieldStyle(.roundedBorder)
-                TextField("Sprint or milestone", text: $milestone).textFieldStyle(.roundedBorder)
-            }
-            TextField("Labels, separated by commas", text: $labelsText)
-                .textFieldStyle(.roundedBorder)
-            HStack(spacing: 12) {
-                Toggle("Due date", isOn: $hasDue)
-                if hasDue {
-                    DatePicker("", selection: $due, displayedComponents: .date).labelsHidden()
-                }
-            }
-            HStack(spacing: 12) {
-                PixelButton(title: "Create card", icon: "plus") {
-                    guard !title.trimmingCharacters(in: .whitespaces).isEmpty else { return }
-                    let card = BoardCard(
-                        title: title, body: cardBody, project: project,
-                        status: status, priority: priority,
-                        labels: labelsText.split(separator: ",")
-                            .map { $0.trimmingCharacters(in: .whitespaces) }
-                            .filter { !$0.isEmpty },
-                        assignee: assignee, milestone: milestone,
-                        dueDate: hasDue ? due : nil,
-                        isLocal: makesLocalCard)
-                    Task { await board.create(card: card, store: store) }
-                    dismiss()
-                }
-                Button("Cancel") { dismiss() }
-            }
-            Spacer()
         }
-        .padding(20)
-        .frame(width: 620, height: 560)
+        .frame(width: 700, height: 780)
+    }
+
+    private func create() {
+        guard canCreate else { return }
+        var card = draft
+        card.isLocal = makesLocalCard
+        Task { await board.create(card: card, store: store) }
+        createdCount += 1
+        if createAnother {
+            // Keep the sheet open with project, type, and status
+            // retained for the next card.
+            draft = BoardCard(title: "", project: card.project,
+                              status: card.status, priority: card.priority,
+                              isLocal: makesLocalCard, cardType: card.cardType)
+        } else {
+            dismiss()
+        }
     }
 }

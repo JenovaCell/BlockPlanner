@@ -135,6 +135,9 @@ struct PlannerData: Codable {
     // like all, local, repo:BlockPlanner, or project:BlockPlanner.
     var selectedBoard: String = "all"
     var appearance: AppearanceChoice = .auto
+    // Boards hidden from the Projects selector and sidebar, stored
+    // as BoardSelection values. Restore them in Settings.
+    var hiddenBoards: [String] = []
 
     init() {}
 
@@ -157,6 +160,7 @@ struct PlannerData: Codable {
         githubRepos = try box.decodeIfPresent([String].self, forKey: .githubRepos) ?? BoardSeed.defaultRepos
         selectedBoard = try box.decodeIfPresent(String.self, forKey: .selectedBoard) ?? "all"
         appearance = try box.decodeIfPresent(AppearanceChoice.self, forKey: .appearance) ?? .auto
+        hiddenBoards = try box.decodeIfPresent([String].self, forKey: .hiddenBoards) ?? []
     }
 }
 

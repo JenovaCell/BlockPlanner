@@ -16,6 +16,12 @@ enum CardStatus: String, Codable, CaseIterable, Identifiable {
 
     var id: String { rawValue }
 
+    // Name shown in card forms. Review reads Awaiting Review there,
+    // like Jira, and still maps to the Review column.
+    var displayName: String {
+        self == .review ? "Awaiting Review" : rawValue
+    }
+
     // GitHub label that carries this status. Done is a closed issue,
     // so it needs no label.
     var statusLabel: String? {
@@ -91,6 +97,46 @@ enum CardPriority: String, Codable, CaseIterable, Identifiable {
     }
 }
 
+enum CardType: String, Codable, CaseIterable, Identifiable {
+    case task = "Task"
+    case bug = "Bug"
+    case story = "Story"
+    case epic = "Epic"
+    case chore = "Chore"
+
+    var id: String { rawValue }
+
+    var icon: String {
+        switch self {
+        case .task: return "checkmark.square.fill"
+        case .bug: return "ladybug.fill"
+        case .story: return "bookmark.fill"
+        case .epic: return "bolt.fill"
+        case .chore: return "wrench.and.screwdriver.fill"
+        }
+    }
+
+    var color: Color {
+        switch self {
+        case .task: return Palette.sky
+        case .bug: return Color(red: 0.92, green: 0.32, blue: 0.30)
+        case .story: return Palette.grassDeep
+        case .epic: return Palette.violet
+        case .chore: return Palette.goldDeep
+        }
+    }
+
+    // GitHub label that carries this type, like type:bug.
+    var typeLabel: String { "type:\(rawValue.lowercased())" }
+
+    static func fromLabels(_ labels: [String]) -> CardType {
+        for type in CardType.allCases where labels.contains(type.typeLabel) {
+            return type
+        }
+        return .task
+    }
+}
+
 struct BoardComment: Identifiable, Codable, Equatable {
     var id = UUID()
     var author: String
@@ -116,17 +162,195 @@ struct BoardCard: Identifiable, Codable, Equatable {
     var issueNumber: Int? = nil
     var htmlURL: String = ""
     var comments: [BoardComment] = []
+    // Jira style fields from the create card sheet. On GitHub cards
+    // these ride on labels and structured body sections. See
+    // BOARD.md for the exact mapping.
+    var cardType: CardType = .task
+    var requirements: String = ""
+    var links: [String] = []
+    // Local file paths picked in the attachment area. GitHub has no
+    // issue attachment upload in this API flow, so GitHub cards list
+    // the names in the issue body instead.
+    var attachments: [String] = []
+    var components: [String] = []
+    var featureClass: String = ""
+    var shiproomed: Bool = false
+    var securityReview: Bool = false
+    var roadmapTheme: String = ""
+    // Parent epic reference, like BlockPlanner#12 Epic title.
+    var parentRef: String = ""
+
+    init(id: UUID = UUID(), title: String, body: String = "", project: String,
+         status: CardStatus = .backlog, priority: CardPriority = .none,
+         labels: [String] = [], assignee: String = "", milestone: String = "",
+         dueDate: Date? = nil, commentsCount: Int = 0, linkedPR: String = "",
+         isLocal: Bool = true, issueNumber: Int? = nil, htmlURL: String = "",
+         comments: [BoardComment] = [], cardType: CardType = .task,
+         requirements: String = "", links: [String] = [],
+         attachments: [String] = [], components: [String] = [],
+         featureClass: String = "", shiproomed: Bool = false,
+         securityReview: Bool = false, roadmapTheme: String = "",
+         parentRef: String = "") {
+        self.id = id
+        self.title = title
+        self.body = body
+        self.project = project
+        self.status = status
+        self.priority = priority
+        self.labels = labels
+        self.assignee = assignee
+        self.milestone = milestone
+        self.dueDate = dueDate
+        self.commentsCount = commentsCount
+        self.linkedPR = linkedPR
+        self.isLocal = isLocal
+        self.issueNumber = issueNumber
+        self.htmlURL = htmlURL
+        self.comments = comments
+        self.cardType = cardType
+        self.requirements = requirements
+        self.links = links
+        self.attachments = attachments
+        self.components = components
+        self.featureClass = featureClass
+        self.shiproomed = shiproomed
+        self.securityReview = securityReview
+        self.roadmapTheme = roadmapTheme
+        self.parentRef = parentRef
+    }
+
+    // Tolerant decoding so local cards saved by older versions,
+    // before the Jira style fields existed, keep loading.
+    init(from decoder: Decoder) throws {
+        let box = try decoder.container(keyedBy: CodingKeys.self)
+        id = try box.decodeIfPresent(UUID.self, forKey: .id) ?? UUID()
+        title = try box.decodeIfPresent(String.self, forKey: .title) ?? "Untitled"
+        body = try box.decodeIfPresent(String.self, forKey: .body) ?? ""
+        project = try box.decodeIfPresent(String.self, forKey: .project) ?? "BlockPlanner"
+        status = try box.decodeIfPresent(CardStatus.self, forKey: .status) ?? .backlog
+        priority = try box.decodeIfPresent(CardPriority.self, forKey: .priority) ?? .none
+        labels = try box.decodeIfPresent([String].self, forKey: .labels) ?? []
+        assignee = try box.decodeIfPresent(String.self, forKey: .assignee) ?? ""
+        milestone = try box.decodeIfPresent(String.self, forKey: .milestone) ?? ""
+        dueDate = try box.decodeIfPresent(Date.self, forKey: .dueDate)
+        commentsCount = try box.decodeIfPresent(Int.self, forKey: .commentsCount) ?? 0
+        linkedPR = try box.decodeIfPresent(String.self, forKey: .linkedPR) ?? ""
+        isLocal = try box.decodeIfPresent(Bool.self, forKey: .isLocal) ?? true
+        issueNumber = try box.decodeIfPresent(Int.self, forKey: .issueNumber)
+        htmlURL = try box.decodeIfPresent(String.self, forKey: .htmlURL) ?? ""
+        comments = try box.decodeIfPresent([BoardComment].self, forKey: .comments) ?? []
+        cardType = try box.decodeIfPresent(CardType.self, forKey: .cardType) ?? .task
+        requirements = try box.decodeIfPresent(String.self, forKey: .requirements) ?? ""
+        links = try box.decodeIfPresent([String].self, forKey: .links) ?? []
+        attachments = try box.decodeIfPresent([String].self, forKey: .attachments) ?? []
+        components = try box.decodeIfPresent([String].self, forKey: .components) ?? []
+        featureClass = try box.decodeIfPresent(String.self, forKey: .featureClass) ?? ""
+        shiproomed = try box.decodeIfPresent(Bool.self, forKey: .shiproomed) ?? false
+        securityReview = try box.decodeIfPresent(Bool.self, forKey: .securityReview) ?? false
+        roadmapTheme = try box.decodeIfPresent(String.self, forKey: .roadmapTheme) ?? ""
+        parentRef = try box.decodeIfPresent(String.self, forKey: .parentRef) ?? ""
+    }
 
     var key: String {
         if let issueNumber { return "\(project)#\(issueNumber)" }
         return id.uuidString
     }
 
-    // Labels shown on the card face. Status, priority, and due labels
-    // are plumbing, so they stay hidden.
+    // Labels shown on the card face. Status, priority, due, and the
+    // Jira style field labels are plumbing, so they stay hidden.
     var displayLabels: [String] {
-        labels.filter {
-            !$0.hasPrefix("status:") && !$0.hasPrefix("priority:") && !$0.hasPrefix("due:")
+        labels.filter { label in
+            !label.hasPrefix("status:") && !label.hasPrefix("priority:")
+                && !label.hasPrefix("due:") && !label.hasPrefix("type:")
+                && !label.hasPrefix("component:") && !label.hasPrefix("feature:")
+                && !label.hasPrefix("roadmap:")
+                && label != "shiproomed" && label != "security-review"
+                && label != "parent-epic"
+        }
+    }
+
+    // Label safe slug for component, feature, and roadmap values.
+    static func slug(_ value: String) -> String {
+        let lowered = value.lowercased()
+        let allowed = CharacterSet.alphanumerics
+        var out = ""
+        var lastWasDash = false
+        for scalar in lowered.unicodeScalars {
+            if allowed.contains(scalar) {
+                out.unicodeScalars.append(scalar)
+                lastWasDash = false
+            } else if !lastWasDash && !out.isEmpty {
+                out.append("-")
+                lastWasDash = true
+            }
+        }
+        while out.hasSuffix("-") { out.removeLast() }
+        return out
+    }
+
+    // Body sent to GitHub: the description plus structured sections
+    // for the fields GitHub Issues has no home for.
+    var composedBody: String {
+        var parts: [String] = []
+        let text = body.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !text.isEmpty { parts.append(text) }
+        let req = requirements.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !req.isEmpty { parts.append("## Software Requirements\n\n\(req)") }
+        if !links.isEmpty {
+            parts.append("## Links\n\n" + links.map { "* \($0)" }.joined(separator: "\n"))
+        }
+        if !attachments.isEmpty {
+            let names = attachments.map { ($0 as NSString).lastPathComponent }
+            parts.append("## Attachments\n\n"
+                + names.map { "* \($0)" }.joined(separator: "\n")
+                + "\n\nAttachment files live on Scott Mac. GitHub issue attachment upload is not available in this flow, so only the names are listed here.")
+        }
+        if !parentRef.isEmpty {
+            parts.append("## Parent Epic\n\n\(parentRef)")
+        }
+        return parts.joined(separator: "\n\n")
+    }
+
+    // Pull the structured sections back out of a GitHub issue body
+    // into card fields, leaving the plain description in body.
+    mutating func parseComposedBody() {
+        let headings = ["## Software Requirements", "## Links",
+                        "## Attachments", "## Parent Epic"]
+        var description: [String] = []
+        var section = ""
+        var buckets: [String: [String]] = [:]
+        for line in body.components(separatedBy: "\n") {
+            let trimmed = line.trimmingCharacters(in: .whitespaces)
+            if headings.contains(trimmed) {
+                section = trimmed
+                continue
+            }
+            if section.isEmpty {
+                description.append(line)
+            } else {
+                buckets[section, default: []].append(line)
+            }
+        }
+        if buckets.isEmpty { return }
+        body = description.joined(separator: "\n")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        if let rows = buckets["## Software Requirements"] {
+            requirements = rows.joined(separator: "\n")
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        if let rows = buckets["## Links"] {
+            links = rows.map { $0.trimmingCharacters(in: .whitespaces) }
+                .filter { $0.hasPrefix("* ") }
+                .map { String($0.dropFirst(2)) }
+        }
+        if let rows = buckets["## Attachments"] {
+            attachments = rows.map { $0.trimmingCharacters(in: .whitespaces) }
+                .filter { $0.hasPrefix("* ") }
+                .map { String($0.dropFirst(2)) }
+        }
+        if let rows = buckets["## Parent Epic"] {
+            parentRef = rows.joined(separator: "\n")
+                .trimmingCharacters(in: .whitespacesAndNewlines)
         }
     }
 }
@@ -235,6 +459,17 @@ enum BoardSelection: Equatable {
                 return enabledRepos.contains(name) ? .repo(name) : .local
             }
             return self
+        }
+    }
+
+    // All Projects always stays. Every other board can hide.
+    var canHide: Bool { self != .all }
+
+    // Local can hide but never delete. All Projects can do neither.
+    var canDelete: Bool {
+        switch self {
+        case .all, .local: return false
+        case .repo, .project: return true
         }
     }
 
@@ -392,7 +627,7 @@ struct GitHubClient {
                 formatter.dateFormat = "yyyy-MM-dd"
                 due = formatter.date(from: text)
             }
-            cards.append(BoardCard(
+            var card = BoardCard(
                 title: issue["title"] as? String ?? "Untitled",
                 body: issue["body"] as? String ?? "",
                 project: repo,
@@ -406,7 +641,18 @@ struct GitHubClient {
                 linkedPR: linkedPR(for: number),
                 isLocal: false,
                 issueNumber: number,
-                htmlURL: issue["html_url"] as? String ?? ""))
+                htmlURL: issue["html_url"] as? String ?? "",
+                cardType: CardType.fromLabels(labelNames),
+                components: labelNames.filter { $0.hasPrefix("component:") }
+                    .map { String($0.dropFirst("component:".count)) },
+                featureClass: labelNames.first { $0.hasPrefix("feature:") }
+                    .map { String($0.dropFirst("feature:".count)) } ?? "",
+                shiproomed: labelNames.contains("shiproomed"),
+                securityReview: labelNames.contains("security-review"),
+                roadmapTheme: labelNames.first { $0.hasPrefix("roadmap:") }
+                    .map { String($0.dropFirst("roadmap:".count)) } ?? "")
+            card.parseComposedBody()
+            cards.append(card)
         }
         return cards
     }
@@ -436,13 +682,25 @@ struct GitHubClient {
             formatter.dateFormat = "yyyy-MM-dd"
             labels.append("due:\(formatter.string(from: due))")
         }
+        labels.append(card.cardType.typeLabel)
+        for component in card.components {
+            let slug = BoardCard.slug(component)
+            if !slug.isEmpty { labels.append("component:\(slug)") }
+        }
+        let feature = BoardCard.slug(card.featureClass)
+        if !feature.isEmpty { labels.append("feature:\(feature)") }
+        let roadmap = BoardCard.slug(card.roadmapTheme)
+        if !roadmap.isEmpty { labels.append("roadmap:\(roadmap)") }
+        if card.shiproomed { labels.append("shiproomed") }
+        if card.securityReview { labels.append("security-review") }
+        if !card.parentRef.isEmpty { labels.append("parent-epic") }
         return labels
     }
 
     func create(card: BoardCard) async throws -> BoardCard {
         var body: [String: Any] = [
             "title": card.title,
-            "body": card.body,
+            "body": card.composedBody,
             "labels": labelPayload(for: card)
         ]
         if !card.assignee.isEmpty { body["assignees"] = [card.assignee] }
@@ -465,7 +723,7 @@ struct GitHubClient {
         guard let number = card.issueNumber else { return }
         var body: [String: Any] = [
             "title": card.title,
-            "body": card.body,
+            "body": card.composedBody,
             "state": card.status == .done ? "closed" : "open",
             "labels": labelPayload(for: card),
             "assignees": card.assignee.isEmpty ? [String]() : [card.assignee]
@@ -637,6 +895,43 @@ final class BoardStore: ObservableObject {
             statusMessage = "Saved \(card.key) to GitHub."
         } catch {
             statusMessage = "Save failed. \(error.localizedDescription)"
+        }
+    }
+
+    // Hide a board from the selector and sidebar. Nothing is
+    // deleted. Settings lists hidden boards for restore.
+    func hideBoard(_ selection: BoardSelection, store: PlannerStore) {
+        guard selection.canHide else { return }
+        if !store.data.hiddenBoards.contains(selection.storageValue) {
+            store.data.hiddenBoards.append(selection.storageValue)
+        }
+        if store.data.selectedBoard == selection.storageValue {
+            store.data.selectedBoard = BoardSelection.all.storageValue
+        }
+        statusMessage = "Hid the \(selection.title) board. Restore it in Settings under Hidden boards."
+    }
+
+    // Delete a board. A local project board deletes its local cards.
+    // A repo board only hides and leaves the enabled repo checklist.
+    // It never deletes the GitHub repo or any GitHub issue.
+    func deleteBoard(_ selection: BoardSelection, store: PlannerStore) {
+        guard selection.canDelete else { return }
+        switch selection {
+        case .project(let name):
+            cards.removeAll { $0.isLocal && $0.project == name }
+            saveLocal(store: store)
+            statusMessage = "Deleted the \(name) board and its local cards."
+        case .repo(let name):
+            store.data.githubRepos.removeAll { $0 == name }
+            cards.removeAll { !$0.isLocal && $0.project == name }
+            milestonesByRepo[name] = nil
+            statusMessage = "Removed the \(name) board. The GitHub repo and its issues were not deleted."
+        case .all, .local:
+            return
+        }
+        store.data.hiddenBoards.removeAll { $0 == selection.storageValue }
+        if store.data.selectedBoard == selection.storageValue {
+            store.data.selectedBoard = BoardSelection.all.storageValue
         }
     }
 

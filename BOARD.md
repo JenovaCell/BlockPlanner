@@ -107,3 +107,55 @@ The app token is a personal access token Scott pastes into Settings.
 It lives in the macOS Keychain only. It is never written to
 planner.json, never committed, and never shared in chat. Muse uses
 its own GitHub connection and never needs Scott token.
+
+## Jira style card fields
+
+Since version 0.5.0 cards carry the fields from the Jira create
+screen. Both sides map them the same way.
+
+| Field | GitHub home |
+| --- | --- |
+| Type, Task, Bug, Story, Epic, or Chore | Label `type:task`, `type:bug`, `type:story`, `type:epic`, or `type:chore` |
+| Components | One `component:` label per component, slug form |
+| Feature Class | Label `feature:` plus slug |
+| Roadmap Theme | Label `roadmap:` plus slug |
+| Shiproomed | Label `shiproomed` when checked |
+| Require Security Review | Label `security-review` when checked |
+| Parent epic | Label `parent-epic`, plus a Parent Epic section in the body naming the epic |
+| Software Requirements | Software Requirements section in the body |
+| Links | Links section in the body, one bullet per issue number or web address |
+| Attachments | Attachments section in the body listing file names only |
+
+Rules:
+
+1. Slug form is lowercase letters and numbers joined by single
+   dashes, so Tech Debt becomes `feature:tech-debt`.
+2. The app parses those body sections back into fields when it
+   loads issues, and writes them again on save. Keep the section
+   headings exactly as written when editing an issue by hand.
+3. GitHub issue attachment upload is not available in this flow.
+   Attachment files stay on Scott Mac, local cards store their
+   paths, and GitHub cards list only the names in the body.
+4. Status in the card form reads Awaiting Review for the Review
+   column. It still maps to the `status:review` label.
+5. Assignee Automatic means no assignee on the issue.
+6. Type, component, feature, roadmap, shiproomed, security review,
+   and parent epic labels are plumbing and stay hidden on the card
+   face. The type shows as its own chip instead.
+
+## Hiding and deleting boards
+
+Right click a board chip in Projects, or a board in the sidebar,
+for Hide board and Delete board.
+
+1. Hidden boards disappear from the selector and sidebar, persist
+   in planner.json as hiddenBoards, and restore from Settings
+   under Hidden boards. Hiding deletes nothing.
+2. Deleting a local project board deletes that board and every
+   local card on it, after confirmation.
+3. Deleting a repo board only removes the board in the app and
+   unchecks that repo in the Settings checklist. It never deletes
+   the GitHub repo or any GitHub issue. Re checking the repo in
+   Settings brings the board back.
+4. All Projects cannot hide or delete. The Local board can hide
+   but cannot delete.

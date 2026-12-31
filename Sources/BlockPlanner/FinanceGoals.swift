@@ -184,6 +184,32 @@ struct SettingsView: View {
                             .foregroundStyle(.secondary)
                     }
                 }
+                BlockPanel(kind: .cherry) {
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text("Hidden boards").pixelTitle(19)
+                        if store.data.hiddenBoards.isEmpty {
+                            Text("No hidden boards. Right click a board chip in Projects, or a board in the sidebar, to hide or delete it. All Projects always stays.")
+                                .font(.system(.caption, design: .rounded))
+                                .foregroundStyle(.secondary)
+                        } else {
+                            Text("These boards are hidden from Projects and the sidebar. Nothing was deleted. Restore any of them here.")
+                                .font(.system(.caption, design: .rounded))
+                                .foregroundStyle(.secondary)
+                            ForEach(store.data.hiddenBoards, id: \.self) { value in
+                                HStack(spacing: 10) {
+                                    Image(systemName: BoardSelection(storageValue: value).icon)
+                                        .foregroundStyle(Palette.violet)
+                                    Text(BoardSelection(storageValue: value).title)
+                                        .font(.system(.body, design: .rounded).weight(.semibold))
+                                    Spacer()
+                                    PixelButton(title: "Restore", icon: "eye.fill", gold: false) {
+                                        store.data.hiddenBoards.removeAll { $0 == value }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
                 BlockPanel(kind: .planks) {
                     VStack(alignment: .leading, spacing: 12) {
                         Text("World").pixelTitle(19)

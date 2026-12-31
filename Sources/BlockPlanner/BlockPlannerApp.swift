@@ -70,6 +70,7 @@ struct ContentView: View {
     @EnvironmentObject var assets: UserAssetStore
     @EnvironmentObject var board: BoardStore
     @State private var section: Section = .dashboard
+    @State private var boardToDelete: BoardSelection? = nil
 
     var body: some View {
         NavigationSplitView {
@@ -94,7 +95,7 @@ struct ContentView: View {
                             Text("Create. Explore. Plan.")
                                 .font(.system(size: 11, weight: .medium, design: .rounded))
                                 .foregroundStyle(.white.opacity(0.65))
-                            Text("Version 0.4.0")
+                            Text("Version 0.5.0")
                                 .font(.system(size: 10, weight: .medium, design: .rounded))
                                 .foregroundStyle(.white.opacity(0.45))
                         }
@@ -167,6 +168,29 @@ struct ContentView: View {
                 }
             }
         }
+        .confirmationDialog(
+            boardToDelete.map { "Delete the \($0.title) board?" } ?? "Delete board?",
+            isPresented: Binding(get: { boardToDelete != nil },
+                                 set: { if !$0 { boardToDelete = nil } }),
+            titleVisibility: .visible
+        ) {
+            if let target = boardToDelete {
+                Button("Delete board", role: .destructive) {
+                    board.deleteBoard(target, store: store)
+                    boardToDelete = nil
+                }
+            }
+            Button("Cancel", role: .cancel) { boardToDelete = nil }
+        } message: {
+            switch boardToDelete {
+            case .repo(let name):
+                Text("This removes the \(name) board here and unchecks \(name) in Settings. It never deletes the GitHub repo or any GitHub issue.")
+            case .project(let name):
+                Text("This deletes the \(name) board and every local card on it. This cannot be undone.")
+            default:
+                Text("")
+            }
+        }
         .task {
             while !Task.isCancelled {
                 try? await Task.sleep(nanoseconds: 900_000_000_000)
@@ -189,7 +213,9 @@ struct ContentView: View {
             list += names.sorted().map { .project($0) }
         }
         list.append(.local)
-        return list
+        return list.filter {
+            $0 == .all || !store.data.hiddenBoards.contains($0.storageValue)
+        }
     }
 
     private func sidebarOpenCount(_ option: BoardSelection) -> Int {
@@ -234,6 +260,26 @@ struct ContentView: View {
                         )
                     }
                     .buttonStyle(.plain)
+                    .help("Open the \(option.title) board. Right click to hide or delete it.")
+                    .contextMenu {
+                        if option.canHide {
+                            Button {
+                                board.hideBoard(option, store: store)
+                            } label: {
+                                Label("Hide board", systemImage: "eye.slash.fill")
+                            }
+                        }
+                        if option.canDelete {
+                            Button(role: .destructive) {
+                                boardToDelete = option
+                            } label: {
+                                Label("Delete board", systemImage: "trash.fill")
+                            }
+                        }
+                        if !option.canHide && !option.canDelete {
+                            Text("All Projects always stays")
+                        }
+                    }
                 }
             }
             .padding(.leading, 14)

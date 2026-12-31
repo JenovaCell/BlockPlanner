@@ -1,4 +1,4 @@
-Version 0.4.0. See CHANGELOG.md for history.
+Version 0.5.0. See CHANGELOG.md for history.
 
 # Block Planner
 
@@ -26,7 +26,13 @@ Version 0.2.0 added a Projects section, a Jira like kanban for tracking BlockPla
 
 Pick a board at the top of Projects, or from the board list under Projects in the sidebar. All Projects is the combined view with a repo chip on every card. Each enabled repo gets its own board showing only that repo cards, with its name, open and done counts, and filters scoped to that repo, including its own sprints. The Local board holds cards saved on this Mac only. Board chips and the sidebar list show open card counts, and the app remembers which board you left open. New cards default to the open board, so creating from a repo board files the issue in that repo, and creating from Local makes a local card. Offline with no token, boards group local cards by project name instead.
 
-Columns are Backlog, To Do, In Progress, Review, and Done. Drag cards between columns, or use the move menu on any card. Cards show project, labels, priority, assignee, sprint, due date, comment count, and linked pull request. Click a card to edit title, description, status, priority, assignee, sprint, labels, and due date, add comments, close or reopen, or open it in GitHub. Filters cover search, label, assignee, priority, and sprint, all scoped to the open board. Sprint view groups the board by milestone.
+Columns are Backlog, To Do, In Progress, Review, and Done. Drag cards between columns, or use the move menu on any card. Cards show project, type, labels, priority, assignee, sprint, due date, comment count, and linked pull request. Filters cover search, label, assignee, priority, and sprint, all scoped to the open board. Sprint view groups the board by milestone.
+
+Version 0.5.0 makes creating and editing cards Jira like. The New card sheet is scrollable with a project and type picker covering Task, Bug, Story, Epic, and Chore, a summary field, a description editor with a markdown toolbar for bold, italic, headings, lists, checklists, code, links, and quotes, and a status picker where Awaiting Review maps to the Review column. Summary and Details tabs hold an attachment area with a file picker, Software Requirements, Priority, a labels editor with chips, Links for issue numbers and web addresses, Assignee with an Automatic option, a parent epic picker, Components, Feature Class, Shiproomed, Require Security Review, Roadmap Theme, sprint, and due date. Create another keeps the sheet open with project, type, status, and priority retained. Clicking a card opens the same fields for editing, plus comments, close or reopen, and Open in GitHub.
+
+On GitHub cards, type, components, feature class, roadmap theme, shiproomed, security review, and parent epic ride on labels, while software requirements, links, attachments, and the parent epic reference are structured sections in the issue body. GitHub issue attachment upload is not available in this flow, so attachment names are listed in the issue body and the files stay on your Mac. Local cards store every field, including attachment paths, in planner data.
+
+Right click a board chip in Projects, or a board in the sidebar, to hide or delete it. Hidden boards disappear from the selector and sidebar and restore from Settings under Hidden boards. Deleting a local project board deletes its local cards after confirmation. Deleting a repo board only removes the board here and unchecks that repo in Settings. It never deletes the GitHub repo or any GitHub issue. All Projects always stays, and the Local board can hide but not delete.
 
 GitHub sync setup:
 
