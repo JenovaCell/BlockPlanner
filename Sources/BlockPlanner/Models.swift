@@ -138,6 +138,11 @@ struct PlannerData: Codable {
     // Boards hidden from the Projects selector and sidebar, stored
     // as BoardSelection values. Restore them in Settings.
     var hiddenBoards: [String] = []
+    // Living dashboard: ambient creatures, rare surprises, and the
+    // Easter eggs Scott has discovered so far.
+    var ambientLife: Bool = true
+    var rareSurprises: Bool = true
+    var discoveredEggs: [String] = []
 
     init() {}
 
@@ -161,6 +166,9 @@ struct PlannerData: Codable {
         selectedBoard = try box.decodeIfPresent(String.self, forKey: .selectedBoard) ?? "all"
         appearance = try box.decodeIfPresent(AppearanceChoice.self, forKey: .appearance) ?? .auto
         hiddenBoards = try box.decodeIfPresent([String].self, forKey: .hiddenBoards) ?? []
+        ambientLife = try box.decodeIfPresent(Bool.self, forKey: .ambientLife) ?? true
+        rareSurprises = try box.decodeIfPresent(Bool.self, forKey: .rareSurprises) ?? true
+        discoveredEggs = try box.decodeIfPresent([String].self, forKey: .discoveredEggs) ?? []
     }
 }
 
@@ -228,6 +236,18 @@ final class PlannerStore: ObservableObject {
 
     var level: Int { 1 + data.xpTotal / 200 }
     var xpProgress: Double { Double(data.xpTotal % 200) / 200.0 }
+
+    // First discovery of each Easter egg earns bonus XP. Repeat taps
+    // still celebrate, they just do not farm XP.
+    func discoverEgg(_ kind: EggKind) -> Bool {
+        if data.discoveredEggs.contains(kind.rawValue) {
+            SoundManager.shared.play(.pop, enabled: data.soundOn)
+            return false
+        }
+        data.discoveredEggs.append(kind.rawValue)
+        addXP(25)
+        return true
+    }
 
     func toggleHabit(_ habit: HabitItem) {
         let key = Self.dayKey(Date())

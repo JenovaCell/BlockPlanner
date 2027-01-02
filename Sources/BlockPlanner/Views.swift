@@ -15,71 +15,128 @@ private func dayText(_ date: Date) -> String {
 struct DashboardView: View {
     @EnvironmentObject var store: PlannerStore
     @ObservedObject var events: EventKitManager
+    @State private var eggToast: String?
+    @State private var burstKind: EggKind?
+    @State private var toastTask: Task<Void, Never>?
+
+    private func handleEgg(_ kind: EggKind) {
+        let first = store.discoverEgg(kind)
+        burstKind = kind
+        eggToast = first
+            ? "\(kind.title) discovered. +25 XP. \(kind.message)"
+            : kind.message
+        toastTask?.cancel()
+        toastTask = Task {
+            try? await Task.sleep(nanoseconds: 4_500_000_000)
+            if Task.isCancelled { return }
+            eggToast = nil
+            burstKind = nil
+        }
+    }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                SceneHeader(weather: store.weather)
-                if !events.calendarGranted || !events.remindersGranted {
-                    BlockPanel(kind: .stone, dark: true) {
-                        VStack(alignment: .leading, spacing: 10) {
-                            Text("Connect your world").pixelTitle(20).foregroundStyle(.white)
-                            Text(events.statusMessage).foregroundStyle(.white)
-                            PixelButton(title: "Connect Calendar and Reminders", icon: "link") {
-                                events.requestAccess()
+        GeometryReader { viewport in
+            // The scene grows into quiet space. A light day or a tall
+            // window gives the header and meadow more room to breathe,
+            // while a packed day keeps the dashboard compact.
+            let todayCount = events.events.filter {
+                Calendar.current.isDateInToday($0.start)
+            }.count
+            let quietBonus = todayCount <= 2 ? 70.0 : (todayCount <= 5 ? 30.0 : 0.0)
+            let headerHeight = min(520, max(300, viewport.size.height * 0.42 + quietBonus))
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    ZStack(alignment: .bottom) {
+                        SceneHeader(height: headerHeight, onEgg: handleEgg)
+                        if let eggToast {
+                            HStack(spacing: 10) {
+                                if let burstKind { EggBurst(kind: burstKind).frame(width: 54, height: 54) }
+                                Text(eggToast)
+                                    .font(.system(.body, design: .rounded).weight(.semibold))
+                                    .foregroundStyle(.white)
+                                Spacer()
+                                Text("\(store.data.discoveredEggs.count) of \(EggKind.allCases.count) eggs")
+                                    .font(.system(.caption, design: .rounded).weight(.bold))
+                                    .foregroundStyle(.white.opacity(0.85))
                             }
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 12)
+                            .background(RoundedRectangle(cornerRadius: 18, style: .continuous)
+                                .fill(Color.black.opacity(0.42)))
+                            .padding(16)
+                            .transition(.move(edge: .bottom).combined(with: .opacity))
                         }
                     }
-                }
-                HStack(alignment: .top, spacing: 18) {
-                    BlockPanel(kind: .planks) {
-                        VStack(alignment: .leading, spacing: 12) {
-                            Text("Today quests").pixelTitle(20)
-                            let today = events.events.filter { Calendar.current.isDateInToday($0.start) }
-                            if today.isEmpty { Text("No events today. A rare peaceful biome.") }
-                            ForEach(today.prefix(6)) { event in
-                                HStack {
-                                    Image(systemName: "map.fill").foregroundStyle(.green)
-                                    VStack(alignment: .leading) {
-                                        Text(event.title).bold()
-                                        Text(event.isAllDay ? "All day" : timeText(event.start))
-                                            .font(.caption).foregroundStyle(.secondary)
-                                    }
+                    .animation(.spring(response: 0.45, dampingFraction: 0.85), value: eggToast)
+                    if !events.calendarGranted || !events.remindersGranted {
+                        BlockPanel(kind: .stone, dark: true) {
+                            VStack(alignment: .leading, spacing: 10) {
+                                Text("Connect your world").pixelTitle(20).foregroundStyle(.white)
+                                Text(events.statusMessage).foregroundStyle(.white)
+                                PixelButton(title: "Connect Calendar and Reminders", icon: "link") {
+                                    events.requestAccess()
                                 }
                             }
-                            Divider()
-                            Text("Next up").pixelTitle(16)
-                            Text(events.nextToday)
                         }
-                        .frame(maxWidth: .infinity, alignment: .leading)
                     }
-                    BlockPanel(kind: .leaves) {
-                        VStack(alignment: .leading, spacing: 12) {
-                            Text("Habits").pixelTitle(20)
-                            ForEach(store.data.habits) { habit in
-                                let done = habit.doneDates.contains(PlannerStore.dayKey(Date()))
-                                Button {
-                                    store.toggleHabit(habit)
-                                } label: {
+                    HStack(alignment: .top, spacing: 18) {
+                        BlockPanel(kind: .planks) {
+                            VStack(alignment: .leading, spacing: 12) {
+                                Text("Today quests").pixelTitle(20)
+                                let today = events.events.filter { Calendar.current.isDateInToday($0.start) }
+                                if today.isEmpty { Text("No events today. A rare peaceful biome.") }
+                                ForEach(today.prefix(6)) { event in
                                     HStack {
-                                        Image(systemName: done ? "checkmark.circle.fill" : "circle")
-                                            .foregroundStyle(done ? .green : .primary)
-                                        Text(habit.title).strikethrough(done)
-                                        Spacer()
-                                        Text("+10 XP").font(.system(.caption, design: .rounded).weight(.semibold)).foregroundStyle(.green)
+                                        Image(systemName: "map.fill").foregroundStyle(.green)
+                                        VStack(alignment: .leading) {
+                                            Text(event.title).bold()
+                                            Text(event.isAllDay ? "All day" : timeText(event.start))
+                                                .font(.caption).foregroundStyle(.secondary)
+                                        }
                                     }
                                 }
-                                .buttonStyle(.plain)
+                                Divider()
+                                Text("Next up").pixelTitle(16)
+                                Text(events.nextToday)
                             }
-                            Divider()
-                            Text("Open tasks: \(events.reminders.filter { !$0.isCompleted }.count)")
-                            Text("Goals in progress: \(store.data.goals.filter { $0.progress < 1 }.count)")
+                            .frame(maxWidth: .infinity, alignment: .leading)
                         }
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                        BlockPanel(kind: .leaves) {
+                            VStack(alignment: .leading, spacing: 12) {
+                                Text("Habits").pixelTitle(20)
+                                ForEach(store.data.habits) { habit in
+                                    let done = habit.doneDates.contains(PlannerStore.dayKey(Date()))
+                                    Button {
+                                        store.toggleHabit(habit)
+                                    } label: {
+                                        HStack {
+                                            Image(systemName: done ? "checkmark.circle.fill" : "circle")
+                                                .foregroundStyle(done ? .green : .primary)
+                                            Text(habit.title).strikethrough(done)
+                                            Spacer()
+                                            Text("+10 XP").font(.system(.caption, design: .rounded).weight(.semibold)).foregroundStyle(.green)
+                                        }
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                                Divider()
+                                Text("Open tasks: \(events.reminders.filter { !$0.isCompleted }.count)")
+                                Text("Goals in progress: \(store.data.goals.filter { $0.progress < 1 }.count)")
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                    }
+                    if store.data.ambientLife {
+                        Spacer(minLength: 0)
+                        AmbientMeadow(isNight: Calendar.current.component(.hour, from: Date()) >= 19
+                                      || Calendar.current.component(.hour, from: Date()) < 6,
+                                      onEgg: handleEgg)
+                            .frame(maxHeight: .infinity)
                     }
                 }
+                .padding(20)
+                .frame(minHeight: max(0, viewport.size.height - 2))
             }
-            .padding(20)
         }
     }
 }

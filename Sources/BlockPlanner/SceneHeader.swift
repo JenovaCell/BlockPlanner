@@ -10,6 +10,8 @@ import SwiftUI
 private enum ScenePhase { case morning, day, dusk, night }
 
 struct SceneHeader: View {
+    var height: Double = 300
+    var onEgg: (EggKind) -> Void = { _ in }
     @EnvironmentObject var store: PlannerStore
     @EnvironmentObject var assets: UserAssetStore
     @ObservedObject var weather: WeatherManager
@@ -96,6 +98,12 @@ struct SceneHeader: View {
                     sceneCanvas(t: t)
                 }
                 blendedMoon(t: t, date: timeline.date)
+                if store.data.ambientLife {
+                    HeaderLifeLayer(isNight: !isDaylight,
+                                    isRainy: weather.sky == .rain || weather.sky == .storm,
+                                    rareOn: store.data.rareSurprises,
+                                    onEgg: onEgg)
+                }
                 precipitation(t: t)
                 VStack(spacing: 12) {
                     ChunkyHeadline(text: greeting, size: 36)
@@ -112,7 +120,7 @@ struct SceneHeader: View {
                 .padding(.top, 20)
                 .padding(.bottom, 16)
             }
-            .frame(height: 300)
+            .frame(height: height)
             .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: 24, style: .continuous)

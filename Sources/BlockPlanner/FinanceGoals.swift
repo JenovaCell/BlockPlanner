@@ -184,6 +184,32 @@ struct SettingsView: View {
                             .foregroundStyle(.secondary)
                     }
                 }
+                BlockPanel(kind: .leaves) {
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text("Living dashboard").pixelTitle(19)
+                        Toggle("Ambient creatures", isOn: $store.data.ambientLife)
+                        Toggle("Rare surprises", isOn: $store.data.rareSurprises)
+                            .disabled(!store.data.ambientLife)
+                        Text("Birds cross the header, animals roam the meadow that fills empty dashboard space, and rare visitors pass through now and then. Tap a creature to discover its Easter egg. First discovery earns 25 XP.")
+                            .font(.system(.caption, design: .rounded))
+                            .foregroundStyle(.secondary)
+                        Text("Easter eggs found: \(store.data.discoveredEggs.count) of \(EggKind.allCases.count)")
+                            .font(.system(.body, design: .rounded).weight(.bold))
+                        ForEach(EggKind.allCases, id: \.rawValue) { egg in
+                            HStack(spacing: 10) {
+                                Image(systemName: store.data.discoveredEggs.contains(egg.rawValue)
+                                      ? "checkmark.circle.fill" : "questionmark.circle")
+                                    .foregroundStyle(store.data.discoveredEggs.contains(egg.rawValue)
+                                                     ? .green : .secondary)
+                                Text(store.data.discoveredEggs.contains(egg.rawValue)
+                                     ? egg.title : "Undiscovered")
+                                    .foregroundStyle(store.data.discoveredEggs.contains(egg.rawValue)
+                                                     ? .primary : .secondary)
+                                Spacer()
+                            }
+                        }
+                    }
+                }
                 BlockPanel(kind: .cherry) {
                     VStack(alignment: .leading, spacing: 12) {
                         Text("Hidden boards").pixelTitle(19)

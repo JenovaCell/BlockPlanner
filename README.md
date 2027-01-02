@@ -1,4 +1,4 @@
-Version 0.5.0. See CHANGELOG.md for history.
+Version 0.6.0. See CHANGELOG.md for history.
 
 # Block Planner
 
@@ -19,6 +19,7 @@ A native macOS planner in an original Minecraft inspired stylized voxel style. N
 11. Four bundled header scenes that swap by time of day, plus bring your own art support. Your own images in Pictures/BlockPlanner can replace the header scene, sidebar logo, and panel texture accents. See Header art and Your own art below.
 12. The real moon phase painted into the scene wallpaper, soft and unlabeled. See Moon phases below.
 13. Projects, a Jira like kanban board synced with GitHub Issues. See Projects board below.
+14. Living dashboard with an expanding scene, birds, roaming meadow animals, rare surprises, and clickable Easter eggs. See Living dashboard below.
 
 ## Projects board
 
@@ -142,3 +143,11 @@ Tips:
 ## Appearance
 
 Settings has an Appearance picker: Auto follows your Mac, Light keeps bright frosted panels, and Dark uses deep navy panels with soft white text. The sidebar and header art keep their look in every mode. Your choice saves with the rest of your planner data.
+
+## Living dashboard
+
+Version 0.6.0 makes the Dashboard alive. The scene header expands into quiet space, growing taller on light days and tall windows, and a meadow below the panels fills whatever room is left instead of leaving blank background.
+
+Birds cross the header in a flock, butterflies drift during the day, and fireflies pulse at night. A bunny, fox, sheep, chicken, and cat roam the meadow on slow paths. Rare surprises pass through occasionally: a golden bird, a shooting star, a rainbow arc, or a distant dragon.
+
+Tap any creature. Each of the twelve Easter eggs celebrates with a toast, first discovery earns 25 XP, and Settings keeps a discovery log under Living dashboard with toggles for ambient creatures and rare surprises.

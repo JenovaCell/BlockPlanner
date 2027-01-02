@@ -95,7 +95,7 @@ struct ContentView: View {
                             Text("Create. Explore. Plan.")
                                 .font(.system(size: 11, weight: .medium, design: .rounded))
                                 .foregroundStyle(.white.opacity(0.65))
-                            Text("Version 0.5.0")
+                            Text("Version 0.6.0")
                                 .font(.system(size: 10, weight: .medium, design: .rounded))
                                 .foregroundStyle(.white.opacity(0.45))
                         }
